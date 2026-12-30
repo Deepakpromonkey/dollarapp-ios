@@ -1,4 +1,8 @@
+import AppButton from "@/components/AppButton";
 import AppText from "@/components/AppText";
+import Chip from "@/components/ui/Chip";
+import IconBadge from "@/components/ui/IconBadge";
+import { Radius } from "@/constants/theme";
 import { useAppTheme } from "@/hooks/useAppTheme";
 import * as ImagePicker from "expo-image-picker";
 // import * as MediaLibrary from "expo-media-library";
@@ -12,6 +16,7 @@ import {
     StyleSheet,
     View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 export type MediaType = "Images" | "Videos" | "All";
 
@@ -80,6 +85,7 @@ export default function MediaPermissionPicker({
     trigger,
 }: MediaPermissionPickerProps) {
     const theme = useAppTheme();
+    const insets = useSafeAreaInsets();
     const [sheetState, setSheetState] = useState<SheetState>(null);
  
     const [pendingAction, setPendingAction] = useState<PendingAction>(null);
@@ -190,6 +196,8 @@ export default function MediaPermissionPicker({
         [launchPicker, launchLimitedPicker, open],
     );
 
+    const blocked = sheetState === "denied_permanent";
+
     return (
         <>
             {trigger({ open })}
@@ -206,50 +214,46 @@ export default function MediaPermissionPicker({
    
                 <Pressable style={styles.backdrop} onPress={dismiss} />
 
-              
+                {/* A bottom sheet: a tinted badge, the title, one blue button. */}
                 <View
                     style={[
                         styles.sheet,
-                        { backgroundColor: theme.card },
+                        {
+                            backgroundColor: theme.card,
+                            paddingBottom: Math.max(insets.bottom, 16) + 16,
+                        },
                     ]}>
       
                     <View
                         style={[
                             styles.handle,
-                            { backgroundColor: theme.cardSecondary },
+                            { backgroundColor: theme.border },
                         ]}
                     />
 
                     {sheetState === "limited" ? (
                 
                         <>
-                            <View
-                                style={[
-                                    styles.badge,
-                                    { backgroundColor: "#FFF7ED" },
-                                ]}>
-                                <AppText
-                                    variant="tiny"
-                                    style={{
-                                        color: "#F97316",
-                                        fontWeight: "700",
-                                        letterSpacing: 0.6,
-                                    }}>
-                                    🔓  LIMITED ACCESS
-                                </AppText>
-                            </View>
+                            <IconBadge icon="image-lock-outline" tone="amber" size="lg" />
+
+                            <Chip
+                                label="Limited access"
+                                tone="amber"
+                                icon="lock-open-outline"
+                                style={styles.chip}
+                            />
 
                             <AppText
-                                variant="title"
+                                variant="h2"
                                 style={[
                                     styles.title,
                                     { color: theme.text },
                                 ]}>
-                                Limited Photo Access
+                                Limited photo access
                             </AppText>
 
                             <AppText
-                                variant="caption"
+                                variant="body"
                                 style={[
                                     styles.desc,
                                     { color: theme.secondaryText },
@@ -258,50 +262,34 @@ export default function MediaPermissionPicker({
                                 Pick from those or grant full access in Settings.
                             </AppText>
 
-                            <Pressable
+                            <AppButton
+                                title="Pick from selected photos"
+                                icon="image-multiple-outline"
                                 onPress={() => {
                                     closeAndThen("limitedPick");
                                 }}
-                                style={({ pressed }) => [
-                                    styles.btnPrimary,
-                                    { backgroundColor: theme.primaryButton },
-                                    pressed && { opacity: 0.85 },
-                                ]}>
-                                <AppText
-                                    variant="label"
-                                    style={{ color: "#fff", fontWeight: "600" }}>
-                                    Pick from Selected Photos
-                                </AppText>
-                            </Pressable>
+                                style={styles.btnPrimary}
+                            />
 
-                            <Pressable
+                            <AppButton
+                                title="Manage in Settings"
+                                variant="secondary"
                                 onPress={() => {
                                     closeAndThen("openSettings");
                                 }}
-                                style={({ pressed }) => [
-                                    styles.btnOutline,
-                                    {
-                                        borderColor: theme.cardSecondary,
-                                        backgroundColor: theme.cardSecondary,
-                                    },
-                                    pressed && { opacity: 0.7 },
-                                ]}>
-                                <AppText
-                                    variant="label"
-                                    style={{ color: theme.text }}>
-                                    Manage in Settings
-                                </AppText>
-                            </Pressable>
+                                style={styles.btnSecondary}
+                            />
 
                             <Pressable
                                 onPress={() => {
                                     setSheetState(null);
                                     onCancel?.();
                                 }}
+                                hitSlop={8}
                                 style={styles.btnDismiss}>
                                 <AppText
-                                    variant="caption"
-                                    style={{ color: theme.secondaryText }}>
+                                    variant="label"
+                                    style={{ color: theme.accentText }}>
                                     Not now
                                 </AppText>
                             </Pressable>
@@ -309,34 +297,29 @@ export default function MediaPermissionPicker({
                     ) : (
                 
                         <>
-                            <View
-                                style={[
-                                    styles.badge,
-                                    { backgroundColor: "#FEF2F2" },
-                                ]}>
-                                <AppText
-                                    variant="tiny"
-                                    style={{
-                                        color: "#EF4444",
-                                        fontWeight: "700",
-                                        letterSpacing: 0.6,
-                                    }}>
-                                    {sheetState === "denied_permanent"
-                                        ? "⛔  ACCESS BLOCKED"
-                                        : "🔒  PERMISSION NEEDED"}
-                                </AppText>
-                            </View>
+                            <IconBadge
+                                icon={blocked ? "image-off-outline" : "image-lock-outline"}
+                                tone="red"
+                                size="lg"
+                            />
+
+                            <Chip
+                                label={blocked ? "Access blocked" : "Permission needed"}
+                                tone="red"
+                                icon={blocked ? "cancel" : "lock-outline"}
+                                style={styles.chip}
+                            />
 
                             <AppText
-                                variant="title"
+                                variant="h2"
                                 style={[styles.title, { color: theme.text }]}>
                                 {sheetState === "denied_permanent"
-                                    ? "Photos Access Blocked"
-                                    : "Photos Access Required"}
+                                    ? "Photos access blocked"
+                                    : "Photos access required"}
                             </AppText>
 
                             <AppText
-                                variant="caption"
+                                variant="body"
                                 style={[
                                     styles.desc,
                                     { color: theme.secondaryText },
@@ -348,7 +331,13 @@ export default function MediaPermissionPicker({
                                     : "DollarTraq needs access to your photos and videos to attach them to the verification form."}
                             </AppText>
 
-                            <Pressable
+                            <AppButton
+                                title={
+                                    sheetState === "denied_permanent"
+                                        ? "Open Settings"
+                                        : "Grant access"
+                                }
+                                icon={blocked ? "cog-outline" : "image-multiple-outline"}
                                 onPress={() => {
                                     if (sheetState === "denied_permanent") {
                                         closeAndThen("openSettings");
@@ -356,29 +345,19 @@ export default function MediaPermissionPicker({
                                         closeAndThen("reOpen");
                                     }
                                 }}
-                                style={({ pressed }) => [
-                                    styles.btnPrimary,
-                                    { backgroundColor: theme.primaryButton },
-                                    pressed && { opacity: 0.85 },
-                                ]}>
-                                <AppText
-                                    variant="label"
-                                    style={{ color: "#fff", fontWeight: "600" }}>
-                                    {sheetState === "denied_permanent"
-                                        ? "Open Settings"
-                                        : "Grant Access"}
-                                </AppText>
-                            </Pressable>
+                                style={styles.btnPrimary}
+                            />
 
                             <Pressable
                                 onPress={() => {
                                     setSheetState(null);
                                     onCancel?.();
                                 }}
+                                hitSlop={8}
                                 style={styles.btnDismiss}>
                                 <AppText
-                                    variant="caption"
-                                    style={{ color: theme.secondaryText }}>
+                                    variant="label"
+                                    style={{ color: theme.accentText }}>
                                     Cancel
                                 </AppText>
                             </Pressable>
@@ -391,59 +370,48 @@ export default function MediaPermissionPicker({
 }
 
 const styles = StyleSheet.create({
+    // Dims the screen behind the sheet with the brand navy, not pure black.
     backdrop: {
         flex: 1,
-        backgroundColor: "rgba(0,0,0,0.45)",
+        backgroundColor: "rgba(15,27,51,0.45)",
     },
     sheet: {
-        borderTopLeftRadius: 28,
-        borderTopRightRadius: 28,
-        paddingHorizontal: 24,
-        paddingTop: 12,
-        paddingBottom: 40,
-        gap: 14,
+        borderTopLeftRadius: Radius.sheet,
+        borderTopRightRadius: Radius.sheet,
+        paddingHorizontal: 20,
+        paddingTop: 10,
         alignItems: "center",
-        shadowColor: "#000",
-        shadowOffset: { width: 0, height: -4 },
-        shadowOpacity: 0.12,
-        shadowRadius: 16,
-        elevation: 12,
     },
     handle: {
         width: 40,
-        height: 4,
-        borderRadius: 2,
-        marginBottom: 4,
+        height: 5,
+        borderRadius: 3,
+        marginBottom: 18,
     },
-    badge: {
-        paddingHorizontal: 12,
-        paddingVertical: 5,
-        borderRadius: 20,
+    chip: {
+        alignSelf: "center",
+        marginTop: 14,
     },
     title: {
-        fontWeight: "700",
         textAlign: "center",
+        marginTop: 10,
     },
     desc: {
         textAlign: "center",
-        lineHeight: 18,
         paddingHorizontal: 8,
+        marginTop: 6,
     },
     btnPrimary: {
-        width: "100%",
-        paddingVertical: 14,
-        borderRadius: 14,
-        alignItems: "center",
-        marginTop: 4,
+        alignSelf: "stretch",
+        marginTop: 22,
     },
-    btnOutline: {
-        width: "100%",
-        paddingVertical: 14,
-        borderRadius: 14,
-        alignItems: "center",
-        borderWidth: 1,
+    btnSecondary: {
+        alignSelf: "stretch",
+        marginTop: 10,
     },
     btnDismiss: {
-        paddingVertical: 4,
+        marginTop: 8,
+        paddingVertical: 12,
+        paddingHorizontal: 24,
     },
 });

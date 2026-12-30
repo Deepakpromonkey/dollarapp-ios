@@ -10,6 +10,15 @@ import "@/utils/LocationTracker";
 */
 import "@/utils/arrivalAlerts";
 
+/*
+| One import per weight: the package's main entry pulls in every Figtree
+| file, and each one would ship in the app and in every update.
+*/
+import { Figtree_400Regular } from "@expo-google-fonts/figtree/400Regular";
+import { Figtree_500Medium } from "@expo-google-fonts/figtree/500Medium";
+import { Figtree_600SemiBold } from "@expo-google-fonts/figtree/600SemiBold";
+import { Figtree_700Bold } from "@expo-google-fonts/figtree/700Bold";
+import { Figtree_800ExtraBold } from "@expo-google-fonts/figtree/800ExtraBold";
 import { useFonts } from "expo-font";
 import * as Notifications from "expo-notifications";
 import { Stack, useSegments } from "expo-router";
@@ -293,10 +302,11 @@ export default function RootLayout() {
     }, []);
 
     const [fontsLoaded, fontError] = useFonts({
-        "Poppins-Regular": require("../../assets/fonts/Poppins-Regular.ttf"),
-        "Poppins-Medium": require("../../assets/fonts/Poppins-Medium.ttf"),
-        "Poppins-SemiBold": require("../../assets/fonts/Poppins-SemiBold.ttf"),
-        "Poppins-Bold": require("../../assets/fonts/Poppins-Bold.ttf"),
+        "Figtree-Regular": Figtree_400Regular,
+        "Figtree-Medium": Figtree_500Medium,
+        "Figtree-SemiBold": Figtree_600SemiBold,
+        "Figtree-Bold": Figtree_700Bold,
+        "Figtree-ExtraBold": Figtree_800ExtraBold,
     });
 
     if (!fontsLoaded && !fontError) {

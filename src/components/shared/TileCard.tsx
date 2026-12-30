@@ -1,7 +1,11 @@
 import AppText from "@/components/AppText";
+import Card from "@/components/ui/Card";
+import IconBadge, { type Tone } from "@/components/ui/IconBadge";
+import { Fonts } from "@/constants/fonts";
+import { Radius } from "@/constants/theme";
 import { useAppTheme } from "@/hooks/useAppTheme";
-import { ReactNode } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { StyleSheet, View } from "react-native";
 
 export interface TileCardBadge {
     label: string;
@@ -10,7 +14,9 @@ export interface TileCardBadge {
 }
 
 interface TileCardProps {
-    icon: ReactNode;
+    /** The icon in the tinted square at the top of the tile. */
+    icon: keyof typeof MaterialCommunityIcons.glyphMap;
+    tone?: Tone;
     title: string;
     badge?: TileCardBadge;
 
@@ -18,8 +24,18 @@ interface TileCardProps {
     onPress?: () => void;
 }
 
+/** "ON FILE" -> "On file", for display only. */
+const sentenceCase = (text: string) =>
+    text ? text.charAt(0).toUpperCase() + text.slice(1).toLowerCase() : text;
+
+/*
+| A white quick tile, two to a row: the icon in a tinted square at the top
+| (with a small chevron when it opens something), then the name and a small
+| status chip at the bottom.
+*/
 export default function TileCard({
     icon,
+    tone = "brand",
     title,
     badge,
     showChevron = true,
@@ -28,82 +44,66 @@ export default function TileCard({
     const theme = useAppTheme();
 
     return (
-        <Pressable
-            onPress={onPress}
-            disabled={!onPress}
-            style={({ pressed }) => [
-                styles.tile,
-                {
-                    backgroundColor: theme.card,
-                    borderColor: theme.cardSecondary,
-                    opacity: pressed ? 0.7 : 1,
-                },
-            ]}>
-            <View
-                style={[
-                    styles.iconBox,
-                    { backgroundColor: theme.cardSecondary },
-                ]}>
-                {icon}
+        <Card onPress={onPress} padding={14} style={styles.tile}>
+            <View style={styles.top}>
+                <IconBadge icon={icon} tone={tone} size="md" />
+                {showChevron && onPress ? (
+                    <MaterialCommunityIcons
+                        name="chevron-right"
+                        size={20}
+                        color={theme.secondaryText}
+                    />
+                ) : null}
             </View>
 
-            <AppText
-                variant="label1"
-                style={{ color: theme.text }}
-                numberOfLines={2}>
-                {title}
-            </AppText>
-
             <View style={styles.bottom}>
+                <AppText
+                    variant="label"
+                    style={{ color: theme.text }}
+                    numberOfLines={2}>
+                    {title}
+                </AppText>
+
                 {badge ? (
                     <View style={[styles.badge, { backgroundColor: badge.bg }]}>
                         <AppText
-                            variant="tiny"
-                            style={{
-                                color: badge.color,
-                                fontWeight: "700",
-                                letterSpacing: 0.4,
-                            }}>
-                            {badge.label}
+                            numberOfLines={1}
+                            style={{ ...styles.badgeText, color: badge.color }}>
+                            {sentenceCase(badge.label)}
                         </AppText>
                     </View>
-                ) : (
-                    <View />
-                )}
-            
+                ) : null}
             </View>
-        </Pressable>
+        </Card>
     );
 }
 
 const styles = StyleSheet.create({
     tile: {
         flex: 1,
-        borderRadius: 14,
-        borderWidth: 1,
-        padding: 14,
-        gap: 10,
-        alignItems: "flex-start",
-        minHeight: 130,
+        minHeight: 128,
         justifyContent: "space-between",
-        backgroundColor: "blue",
     },
-    iconBox: {
-        width: 38,
-        height: 38,
-        borderRadius: 10,
-        justifyContent: "center",
-        alignItems: "center",
-    },
-    badge: {
-        paddingHorizontal: 8,
-        paddingVertical: 4,
-        borderRadius: 6,
+    top: {
+        flexDirection: "row",
+        alignItems: "flex-start",
+        justifyContent: "space-between",
     },
     bottom: {
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "space-between",
-        width: "100%",
+        marginTop: 14,
+        alignItems: "flex-start",
+        gap: 6,
+    },
+    /* Drawn like the shared Chip, in the colors the screen picked. */
+    badge: {
+        maxWidth: "100%",
+        paddingHorizontal: 10,
+        paddingVertical: 4,
+        borderRadius: Radius.pill,
+    },
+    badgeText: {
+        fontFamily: Fonts.semiBold,
+        fontSize: 12.5,
+        lineHeight: 17,
     },
 });

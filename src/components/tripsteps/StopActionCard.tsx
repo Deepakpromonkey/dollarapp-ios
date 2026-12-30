@@ -1,5 +1,11 @@
 import AppButton from "@/components/AppButton";
+import AppInput from "@/components/AppInput";
 import AppText from "@/components/AppText";
+import Card from "@/components/ui/Card";
+import Chip from "@/components/ui/Chip";
+import IconBadge, { type Tone } from "@/components/ui/IconBadge";
+import { Fonts } from "@/constants/fonts";
+import { Radius } from "@/constants/theme";
 import PhotoCaptureModal from "@/components/PhotoCaptureModal";
 import StopEventsCard from "@/components/loads/StopEventsCard";
 import OtpInput from "@/components/signup/OtpInput";
@@ -7,6 +13,7 @@ import { useAppTheme } from "@/hooks/useAppTheme";
 import type { StopProgress } from "@/hooks/useStopProgress";
 import { ApiError, api } from "@/lib/api";
 import { invalidate, onInvalidate } from "@/lib/invalidate";
+import { friendlyError, loadApi } from "@/lib/loadApi";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Location from "expo-location";
 import {
@@ -20,7 +27,7 @@ import {
 import { shrinkPhoto } from "@/utils/photos";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { Alert, Image, Linking, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, Image, Linking, Pressable, StyleSheet, View } from "react-native";
 
 const OTP_LENGTH = 6;
 
@@ -44,6 +51,27 @@ type DeliveryCondition = "Clean" | "Claused";
 
 const drafts = new Map<string, StopDraft>();
 onInvalidate("session", () => drafts.clear());
+
+/*
+| The stop's code was texted to the contact: where it went (masked by the
+| API) and when it may be sent again. Kept beside the drafts for the same
+| reason, so a rebuilt card still says the code is on its way.
+*/
+interface CodeSend {
+  sentTo: string | null;
+  resendAt: number;
+}
+
+const codeSends = new Map<string, CodeSend>();
+onInvalidate("session", () => codeSends.clear());
+
+/* A route the server does not have yet (the app updated before the API): not the stop's fault. */
+const isMissingRoute = (err: unknown) =>
+  err instanceof ApiError && err.status === 404 && /could not be found|^not found\.?$/i.test(err.message);
+
+/** "0:42", for the wait before the code can be texted again. */
+const formatWait = (seconds: number) =>
+  `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 
 /*
 | Why "Mark arrival" could not use the driver's location, shown under the
@@ -106,6 +134,24 @@ export default function StopActionCard({
     drafts.set(draftKey, { podUri, receiverName, condition, seal });
   }, [draftKey, podUri, receiverName, condition, seal]);
 
+  const [codeSend, setCodeSend] = useState<CodeSend | null>(() => codeSends.get(draftKey) ?? null);
+  const [sendingCode, setSendingCode] = useState(false);
+  const [codeError, setCodeError] = useState<string | null>(null);
+  const [clock, setClock] = useState(() => Date.now());
+
+  // Ticks only while a wait is running, for the "Send again in 0:42" countdown.
+  const resendAt = codeSend?.resendAt ?? 0;
+  useEffect(() => {
+    if (resendAt <= Date.now()) return;
+    const timer = setInterval(() => {
+      const t = Date.now();
+      setClock(t);
+      if (t >= resendAt) clearInterval(timer);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [resendAt]);
+  const resendIn = Math.max(0, Math.ceil((resendAt - clock) / 1000));
+
   /*
   | The server keeps a code it has accepted. When the photo upload after it
   | failed, the server finishes the stop without the code, but this card asked
@@ -124,6 +170,47 @@ export default function StopActionCard({
       // Stop cards are shown only for a load My Trip already knows is activated.
       params: { uuid: shipmentUuid, activated: "1" },
     });
+
+  const remember = (send: CodeSend) => {
+    codeSends.set(draftKey, send);
+    setClock(Date.now());
+    setCodeSend(send);
+  };
+
+  /*
+  | Text the stop's code to the contact there: the code the broker's system
+  | made with the load, to the number the broker entered. The driver never
+  | sees it; the contact reads it out and the driver types it in below.
+  */
+  const sendCode = async () => {
+    if (sendingCode || resendIn > 0) return;
+    setSendingCode(true);
+    setCodeError(null);
+    try {
+      const res = await loadApi.sendStopCode(shipmentUuid, stop.stop_id);
+      const data = res.data?.data;
+      const wait = Number(data?.resend_in_seconds);
+      remember({
+        sentTo: data?.sent_to ?? null,
+        resendAt: Date.now() + (Number.isFinite(wait) && wait > 0 ? wait : 60) * 1000,
+      });
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 429) {
+        // Sent a moment ago (from this card before a rebuild, say): wait as the API says.
+        const wait = Number((err.body as { data?: { retry_after?: unknown } } | undefined)?.data?.retry_after);
+        if (Number.isFinite(wait) && wait > 0) {
+          remember({ sentTo: codeSend?.sentTo ?? null, resendAt: Date.now() + wait * 1000 });
+        }
+        setCodeError(err.message);
+      } else if (isMissingRoute(err)) {
+        setCodeError("Texting the code isn't available yet. Ask the contact or your broker for it.");
+      } else {
+        setCodeError(friendlyError(err, "The code could not be sent. Try again."));
+      }
+    } finally {
+      setSendingCode(false);
+    }
+  };
 
   // The load page is where the Activate button lives.
   const openLoad = () =>
@@ -357,48 +444,52 @@ export default function StopActionCard({
         }
     };
 
+  /*
+  | The badge beside the stop's name says what the stop wants now: blue to go,
+  | amber when something must be done first, green once done, grey while it
+  | waits its turn. Looks only: what shows below is decided as before.
+  */
+  const badge: { icon: IconName; tone: Tone } =
+    stop.next_action === "done"
+      ? { icon: "check-circle-outline", tone: "green" }
+      : stop.next_action === "waiting"
+        ? { icon: "lock-outline", tone: "grey" }
+        : stop.next_action === "answer_questions"
+          ? { icon: "comment-question-outline", tone: "amber" }
+          : stop.next_action === "arrive"
+            ? equipmentVerified
+              ? { icon: "map-marker-radius-outline", tone: "brand" }
+              : { icon: "truck-check-outline", tone: "amber" }
+            : stop.is_final
+              ? { icon: "package-variant-closed-check", tone: "brand" }
+              : { icon: "truck-fast-outline", tone: "brand" };
+
   return (
-    <View style={[styles.card, { backgroundColor: theme.card }]}>
+    <Card style={styles.card}>
       <View style={styles.header}>
-        <View
-          style={[
-            styles.pill,
-            {
-              backgroundColor:
-                stop.stop_type === "Pickup"
-                  ? theme.primaryButton + "18"
-                  : "#EF444418",
-            },
-          ]}
-        >
-          <AppText
-            variant="tiny"
-            style={{
-              color:
-                stop.stop_type === "Pickup" ? theme.primaryButton : "#EF4444",
-              fontWeight: "700",
-            }}
-          >
-            STOP {stop.stop_number} · {stop.stop_type.toUpperCase()}
-            {stop.is_final ? " · FINAL" : ""}
+        <IconBadge icon={badge.icon} tone={badge.tone} />
+        <View style={styles.headerText}>
+          <Chip
+            label={`Stop ${stop.stop_number}: ${stop.stop_type}${stop.is_final ? " (final)" : ""}`}
+            tone={stop.stop_type === "Pickup" ? "brand" : "green"}
+          />
+          <AppText variant="h3" style={{ color: theme.text }}>
+            {where || `Stop ${stop.stop_number}`}
           </AppText>
         </View>
       </View>
 
-      <AppText variant="label" style={{ color: theme.text, fontWeight: "700" }}>
-        {where || `Stop ${stop.stop_number}`}
-      </AppText>
-
       {stop.comment_to_driver ? (
-        <View style={[styles.note, { backgroundColor: theme.cardSecondary }]}>
+        <View style={[styles.panel, { backgroundColor: theme.cardSecondary }]}>
           <MaterialCommunityIcons
             name="information-outline"
-            size={14}
-            color={theme.secondaryText}
+            size={18}
+            color={theme.accentText}
+            style={styles.panelIcon}
           />
           <AppText
             variant="caption"
-            style={{ color: theme.secondaryText, flex: 1 }}
+            style={{ color: theme.text, flex: 1 }}
           >
             {stop.comment_to_driver}
           </AppText>
@@ -411,26 +502,39 @@ export default function StopActionCard({
             <>
               <AppText
                 variant="caption"
-                style={{ color: theme.secondaryText, marginTop: 10 }}
+                style={{ ...styles.body, color: theme.secondaryText }}
               >
                 Get within 500 m of this stop, then mark your arrival.
               </AppText>
               <AppButton
-                title={busy ? "Checking your location..." : "Mark arrival "}
+                title={busy ? "Checking your location..." : "Mark arrival"}
+                icon="map-marker-check-outline"
                 onPress={arrive}
                 loading={busy}
-                style={styles.action}
+                style={styles.mainAction}
               />
               {locationIssue && (
-                <View style={{ marginTop: 10 }}>
-                  <AppText variant="caption" style={{ color: theme.err }}>
-                    {LOCATION_ISSUE_TEXT[locationIssue]}
-                  </AppText>
+                <View style={[styles.notice, { backgroundColor: theme.dangerTint }]}>
+                  <View style={styles.noticeRow}>
+                    <MaterialCommunityIcons
+                      name="map-marker-off-outline"
+                      size={20}
+                      color={theme.dangerText}
+                      style={styles.panelIcon}
+                    />
+                    <AppText
+                      variant="caption"
+                      style={{ color: theme.dangerText, fontFamily: Fonts.medium, flex: 1 }}
+                    >
+                      {LOCATION_ISSUE_TEXT[locationIssue]}
+                    </AppText>
+                  </View>
                   <AppButton
                     title="Open Settings"
+                    icon="cog-outline"
                     variant="secondary"
                     onPress={() => Linking.openSettings()}
-                    style={styles.action}
+                    style={{ ...styles.action, backgroundColor: theme.card }}
                   />
                 </View>
               )}
@@ -439,14 +543,15 @@ export default function StopActionCard({
             <>
               <AppText
                 variant="caption"
-                style={{ color: theme.err, marginTop: 10 }}
+                style={{ ...styles.body, color: theme.secondaryText }}
               >
                 Photograph the VIN, tractor and trailer before marking arrival.
               </AppText>
               <AppButton
                 title="Verify equipment"
+                icon="camera-outline"
                 onPress={openEquipmentVerification}
-                style={styles.action}
+                style={styles.mainAction}
               />
             </>
           )}
@@ -455,15 +560,27 @@ export default function StopActionCard({
 
       {stop.next_action === "answer_questions" && (
         <>
-          <AppText
-            variant="caption"
-            style={{ color: theme.err, marginTop: 10 }}
-          >
-            {stop.events_outstanding} question
-            {stop.events_outstanding === 1 ? "" : "s"} must be answered before
-            you can leave this stop.
-          </AppText>
-          <View style={{ marginTop: 12, marginHorizontal: -16 }}>
+          <View style={[styles.panel, { backgroundColor: theme.warningTint }]}>
+            <MaterialCommunityIcons
+              name="alert-circle-outline"
+              size={18}
+              color={theme.warningText}
+              style={styles.panelIcon}
+            />
+            <AppText
+              variant="caption"
+              style={{ color: theme.warningText, fontFamily: Fonts.semiBold, flex: 1 }}
+            >
+              {stop.events_outstanding} question
+              {stop.events_outstanding === 1 ? "" : "s"} must be answered before
+              you can leave this stop.
+            </AppText>
+          </View>
+          {/*
+          | Flat inside this card: the questions draw their own 16 side padding,
+          | so they are pulled out to the card's edges and line up with the rest.
+          */}
+          <View style={styles.events}>
             <StopEventsCard
               shipmentUuid={shipmentUuid}
               stopId={stop.stop_id}
@@ -477,9 +594,17 @@ export default function StopActionCard({
         stop.next_action === "complete_with_pod") && (
         <>
           {stop.requires_otp && codeAccepted ? (
-            <View style={styles.codeAccepted}>
-              <MaterialCommunityIcons name="check-circle" size={16} color="#16A34A" />
-              <AppText variant="caption" style={{ color: "#16A34A", fontWeight: "700", flex: 1 }}>
+            <View style={[styles.panel, { backgroundColor: theme.successTint }]}>
+              <MaterialCommunityIcons
+                name="check-circle"
+                size={18}
+                color={theme.successText}
+                style={styles.panelIcon}
+              />
+              <AppText
+                variant="caption"
+                style={{ color: theme.successText, fontFamily: Fonts.semiBold, flex: 1 }}
+              >
                 The code for this stop was already accepted.
               </AppText>
             </View>
@@ -488,14 +613,79 @@ export default function StopActionCard({
               <AppText
                 variant="caption"
                 style={{
+                  ...styles.body,
                   color: theme.secondaryText,
-                  marginTop: 10,
                   marginBottom: 12,
                 }}
               >
-                The broker requires an OTP for this stop. Please ask the contact
-                for the 6-digit code.
+                The broker requires an OTP for this stop. Text the code to the
+                contact, then type in the 6 digits they read out.
               </AppText>
+
+              {codeSend ? (
+                <View style={[styles.panel, styles.codeSent, { backgroundColor: theme.successTint }]}>
+                  <MaterialCommunityIcons
+                    name="message-check-outline"
+                    size={18}
+                    color={theme.successText}
+                    style={styles.panelIcon}
+                  />
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <AppText
+                      variant="caption"
+                      style={{ color: theme.successText, fontFamily: Fonts.semiBold }}
+                    >
+                      {codeSend.sentTo ? `Code sent to ${codeSend.sentTo}` : "Code sent to the contact"}
+                    </AppText>
+                    <AppText variant="caption" style={{ color: theme.successText }}>
+                      Ask {stop.contact_name?.trim() || "them"} to read it out to you.
+                    </AppText>
+                  </View>
+                </View>
+              ) : null}
+
+              {codeSend ? (
+                <Pressable
+                  onPress={sendCode}
+                  disabled={sendingCode || resendIn > 0 || busy}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled: sendingCode || resendIn > 0 || busy, busy: sendingCode }}
+                  style={[styles.resendLink, (resendIn > 0 || busy) && { opacity: 0.5 }]}
+                >
+                  {sendingCode ? (
+                    <ActivityIndicator size="small" color={theme.accentText} />
+                  ) : (
+                    <MaterialCommunityIcons name="refresh" size={16} color={theme.accentText} />
+                  )}
+                  <AppText variant="label" style={{ color: theme.accentText, fontFamily: Fonts.semiBold }}>
+                    {resendIn > 0 ? `Send again in ${formatWait(resendIn)}` : "Send the code again"}
+                  </AppText>
+                </Pressable>
+              ) : (
+                <AppButton
+                  title={
+                    resendIn > 0
+                      ? `Send again in ${formatWait(resendIn)}`
+                      : stop.contact_name?.trim()
+                        ? `Text the code to ${stop.contact_name.trim()}`
+                        : "Text the code to the contact"
+                  }
+                  icon="message-text-outline"
+                  variant="secondary"
+                  onPress={sendCode}
+                  loading={sendingCode}
+                  disabled={resendIn > 0 || busy}
+                  style={styles.sendCode}
+                />
+              )}
+
+              {codeError ? (
+                <AppText variant="caption" style={[styles.codeError, { color: theme.err }]}>
+                  {codeError}
+                </AppText>
+              ) : null}
+
               <OtpInput
                 value={otp}
                 onChange={(v) => {
@@ -509,132 +699,178 @@ export default function StopActionCard({
           ) : (
             <AppText
               variant="caption"
-              style={{
-                color: theme.secondaryText,
-                marginTop: 10,
-                marginBottom: 4,
-              }}
+              style={{ ...styles.body, color: theme.secondaryText }}
             >
               No OTP is required for this stop. You may depart when ready.
             </AppText>
           )}
 
           {stop.stop_type === "Pickup" && (
-            <View style={{ marginTop: 12 }}>
-              <AppText
-                variant="tiny"
-                style={[styles.label, { color: theme.secondaryText }]}
-              >
-                SEAL NUMBER
+            <View style={styles.field}>
+              <AppText variant="label" style={{ ...styles.label, color: theme.text }}>
+                Seal number
               </AppText>
-              <TextInput
+              <AppInput
                 value={seal}
                 onChangeText={setSeal}
                 editable={!busy}
                 placeholder="Seal on the trailer"
-                placeholderTextColor={theme.secondaryText}
-                style={[
-                  styles.input,
-                  { backgroundColor: theme.cardSecondary, color: theme.text },
-                ]}
               />
             </View>
           )}
 
           {stop.is_final && (
             <>
-              <View style={{ marginTop: 12 }}>
-                <AppText
-                  variant="tiny"
-                  style={[styles.label, { color: theme.secondaryText }]}
-                >
-                  RECEIVER&apos;S PRINTED NAME
+              <View style={styles.field}>
+                <AppText variant="label" style={{ ...styles.label, color: theme.text }}>
+                  Receiver&apos;s printed name
                 </AppText>
-                <TextInput
+                <AppInput
                   value={receiverName}
                   onChangeText={setReceiverName}
                   editable={!busy}
                   placeholder="Who signed for the load"
-                  placeholderTextColor={theme.secondaryText}
-                  style={[
-                    styles.input,
-                    { backgroundColor: theme.cardSecondary, color: theme.text },
-                  ]}
                 />
               </View>
 
-              <View style={{ marginTop: 12 }}>
-                <AppText
-                  variant="tiny"
-                  style={[styles.label, { color: theme.secondaryText }]}
-                >
-                  DELIVERY CONDITION
+              <View style={styles.field}>
+                <AppText variant="label" style={{ ...styles.label, color: theme.text }}>
+                  Delivery condition
                 </AppText>
+                {/* Two choices, neither picked to start with; the chosen one turns blue. */}
                 <View style={styles.row}>
-                  {(["Clean", "Claused"] as const).map((option) => (
-                    <AppButton
-                      key={option}
-                      title={option}
-                      variant={condition === option ? "primary" : "secondary"}
-                      onPress={() => setCondition(option)}
-                      disabled={busy}
-                      style={{ flex: 1 }}
-                    />
-                  ))}
+                  {(["Clean", "Claused"] as const).map((option) => {
+                    const chosen = condition === option;
+                    return (
+                      <Pressable
+                        key={option}
+                        onPress={() => setCondition(option)}
+                        disabled={busy}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: chosen, disabled: busy }}
+                        style={({ pressed }) => [
+                          styles.choice,
+                          {
+                            backgroundColor: chosen ? theme.primaryButton : theme.card,
+                            borderColor: chosen ? theme.primaryButton : theme.border,
+                          },
+                          busy && styles.dimmed,
+                          pressed && styles.pressed,
+                        ]}
+                      >
+                        <MaterialCommunityIcons
+                          name={option === "Clean" ? "check-circle-outline" : "alert-circle-outline"}
+                          size={20}
+                          color={chosen ? theme.onPrimary : theme.secondaryText}
+                        />
+                        <AppText
+                          variant="label"
+                          style={{
+                            fontFamily: Fonts.bold,
+                            color: chosen ? theme.onPrimary : theme.text,
+                          }}
+                        >
+                          {option}
+                        </AppText>
+                      </Pressable>
+                    );
+                  })}
                 </View>
                 <AppText
-                  variant="tiny"
-                  style={{ color: theme.secondaryText, marginTop: 6 }}
+                  variant="caption"
+                  style={{ color: theme.secondaryText, marginTop: 8 }}
                 >
                   Clean: arrived fine. Claused: damage or shortage written on the paperwork.
                 </AppText>
               </View>
 
-              <View style={{ marginTop: 12 }}>
-                <AppText
-                  variant="tiny"
-                  style={[styles.label, { color: theme.secondaryText }]}
-                >
-                  PROOF OF DELIVERY
+              <View style={styles.field}>
+                <AppText variant="label" style={{ ...styles.label, color: theme.text }}>
+                  Proof of delivery
                 </AppText>
 
                 {podUri ? (
-                  <View
-                    style={[styles.podPreview, { backgroundColor: theme.cardSecondary }]}
-                  >
-                    <Image source={{ uri: podUri }} style={styles.podThumb} />
-                    <View style={{ flex: 1, gap: 2 }}>
-                      <View style={styles.podAdded}>
-                        <MaterialCommunityIcons name="check-circle" size={16} color="#16A34A" />
-                        <AppText variant="label1" style={{ color: "#16A34A", fontWeight: "700" }}>
-                          Photo added
+                  <>
+                    <View
+                      style={[styles.podPreview, { backgroundColor: theme.successTint }]}
+                    >
+                      <Image source={{ uri: podUri }} style={styles.podThumb} />
+                      <View style={{ flex: 1, gap: 4 }}>
+                        <View style={styles.podAdded}>
+                          <MaterialCommunityIcons
+                            name="check-circle"
+                            size={18}
+                            color={theme.successText}
+                          />
+                          <AppText
+                            variant="label"
+                            style={{ color: theme.successText, fontFamily: Fonts.bold }}
+                          >
+                            Photo added
+                          </AppText>
+                        </View>
+                        <AppText variant="caption" style={{ color: theme.secondaryText }}>
+                          It is sent when you complete the delivery.
                         </AppText>
                       </View>
-                      <AppText variant="tiny" style={{ color: theme.secondaryText }}>
-                        It is sent when you complete the delivery.
-                      </AppText>
                     </View>
-                  </View>
-                ) : null}
 
-                <AppButton
-                  title={podUri ? "Retake photo" : "Take photo of the paperwork"}
-                  variant="secondary"
-                  onPress={() => setCameraOpen(true)}
-                  // Locked while sending: a photo swapped mid-upload looked attached but was not the one sent.
-                  disabled={busy || preparingPhoto}
-                  loading={preparingPhoto}
-                  style={styles.action}
-                />
+                    <AppButton
+                      title="Retake photo"
+                      icon="camera-retake-outline"
+                      variant="secondary"
+                      onPress={() => setCameraOpen(true)}
+                      // Locked while sending: a photo swapped mid-upload looked attached but was not the one sent.
+                      disabled={busy || preparingPhoto}
+                      loading={preparingPhoto}
+                      style={styles.action}
+                    />
+                  </>
+                ) : (
+                  // An empty photo slot: a dashed tile, tapped to open the camera.
+                  <Pressable
+                    onPress={() => setCameraOpen(true)}
+                    // Locked while sending: a photo swapped mid-upload looked attached but was not the one sent.
+                    disabled={busy || preparingPhoto}
+                    accessibilityRole="button"
+                    accessibilityState={{ disabled: busy || preparingPhoto, busy: preparingPhoto }}
+                    style={({ pressed }) => [
+                      styles.podTile,
+                      { borderColor: theme.border, backgroundColor: theme.cardSecondary },
+                      busy && styles.dimmed,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    {preparingPhoto ? (
+                      <ActivityIndicator color={theme.accentText} />
+                    ) : (
+                      <>
+                        <IconBadge icon="camera-outline" tone="brand" />
+                        <AppText
+                          variant="label"
+                          style={{ color: theme.accentText, fontFamily: Fonts.bold }}
+                        >
+                          Take photo of the paperwork
+                        </AppText>
+                      </>
+                    )}
+                  </Pressable>
+                )}
+
                 <Pressable
                   onPress={choosePodFromPhotos}
                   disabled={busy || preparingPhoto}
                   hitSlop={8}
                   style={[styles.photosLink, (busy || preparingPhoto) && { opacity: 0.4 }]}
                 >
+                  <MaterialCommunityIcons
+                    name="image-multiple-outline"
+                    size={18}
+                    color={theme.accentText}
+                  />
                   <AppText
-                    variant="caption"
-                    style={{ color: theme.primaryButton, fontWeight: "600" }}
+                    variant="label"
+                    style={{ color: theme.accentText }}
                   >
                     or choose from your photos
                   </AppText>
@@ -661,70 +897,124 @@ export default function StopActionCard({
                   ? "Complete delivery"
                   : "Confirm and depart"
             }
+            icon={stop.is_final ? "check-circle-outline" : "truck-fast-outline"}
             onPress={complete}
             loading={busy}
             disabled={preparingPhoto}
-            style={styles.action}
+            style={styles.mainAction}
           />
         </>
       )}
 
       {stop.next_action === "done" && (
-        <View style={styles.doneRow}>
-          <MaterialCommunityIcons
-            name="check-circle"
-            size={16}
-            color={theme.secondaryButton}
-          />
-          <AppText variant="caption" style={{ color: theme.secondaryText }}>
-            Completed {stop.seal_number ? ` · seal ${stop.seal_number}` : ""}
-          </AppText>
+        <View style={styles.chipRow}>
+          <Chip label="Completed" tone="green" icon="check-circle" />
+          {stop.seal_number ? (
+            <Chip label={`Seal ${stop.seal_number}`} tone="grey" icon="seal-variant" />
+          ) : null}
         </View>
       )}
 
       {stop.next_action === "waiting" && (
         <AppText
           variant="caption"
-          style={{ color: theme.secondaryText, marginTop: 8 }}
+          style={{ ...styles.body, color: theme.secondaryText }}
         >
           Finish the stops before this one first.
         </AppText>
       )}
-    </View>
+    </Card>
   );
 }
 
+type IconName = keyof typeof MaterialCommunityIcons.glyphMap;
+
 const styles = StyleSheet.create({
-  card: { borderRadius: 16, padding: 16, marginBottom: 14 },
-  header: { flexDirection: "row", marginBottom: 8 },
-  pill: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
-  note: {
+  // A white card on the sheet's pale page, one per stop.
+  card: {
+    marginHorizontal: 16,
+    marginTop: 12,
+  },
+  // The badge, then the stop chip over the stop's name.
+  header: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
+  headerText: { flex: 1, minWidth: 0, alignItems: "flex-start", gap: 6 },
+  body: { marginTop: 12 },
+  // A tinted line inside the card: the broker's note, open questions, a code already accepted.
+  panel: {
     flexDirection: "row",
     alignItems: "flex-start",
+    gap: 10,
+    borderRadius: Radius.sm,
+    padding: 12,
+    marginTop: 12,
+  },
+  panelIcon: { marginTop: 1 },
+  // Why the location could not be used, with the way to fix it.
+  notice: {
+    borderRadius: Radius.sm,
+    padding: 12,
+    marginTop: 12,
+  },
+  noticeRow: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
+  // Pulled out by the card's padding; its own bottom space stands in for some of the card's.
+  events: { marginTop: 12, marginHorizontal: -16, marginBottom: -8 },
+  // Texting the stop's code: the button, the "sent" line, the resend link, any error.
+  sendCode: { marginBottom: 16 },
+  codeSent: { marginTop: 0 },
+  resendLink: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-start",
     gap: 6,
-    borderRadius: 8,
-    padding: 10,
     marginTop: 10,
+    marginBottom: 16,
   },
+  codeError: { marginTop: -8, marginBottom: 16 },
+  // The one big blue button of the step.
+  mainAction: { marginTop: 16 },
   action: { marginTop: 12 },
-  label: { letterSpacing: 0.7, textTransform: "uppercase", marginBottom: 6 },
-  input: {
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 15,
+  field: { marginTop: 18 },
+  label: { marginBottom: 8 },
+  row: { flexDirection: "row", gap: 12 },
+  // Clean / Claused: white tiles with an edge, the chosen one blue.
+  choice: {
+    flex: 1,
+    height: 52,
+    borderRadius: Radius.sm,
+    borderWidth: 1.5,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
   },
-  row: { flexDirection: "row", gap: 10 },
-  doneRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 8 },
-  codeAccepted: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 10 },
+  dimmed: { opacity: 0.4 },
+  pressed: { opacity: 0.85 },
+  chipRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 12 },
   podPreview: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    borderRadius: 12,
-    padding: 10,
+    borderRadius: Radius.md,
+    padding: 12,
   },
-  podThumb: { width: 64, height: 64, borderRadius: 8 },
+  podThumb: { width: 64, height: 64, borderRadius: Radius.xs },
   podAdded: { flexDirection: "row", alignItems: "center", gap: 6 },
-  photosLink: { alignSelf: "center", marginTop: 10 },
+  podTile: {
+    minHeight: 124,
+    borderRadius: Radius.md,
+    borderWidth: 1.5,
+    borderStyle: "dashed",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+    padding: 16,
+  },
+  photosLink: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    alignSelf: "center",
+    marginTop: 12,
+    paddingVertical: 6,
+  },
 });

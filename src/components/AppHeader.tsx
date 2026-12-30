@@ -1,9 +1,12 @@
 import LoadDrawer from "@/components/LoadDrawer";
 import { NotificationBell } from "@/components/LoadHeader";
+import { Fonts } from "@/constants/fonts";
+import { CardShadow } from "@/constants/theme";
+import { useThemeContext } from "@/context/ThemeContext";
 import { useAppTheme } from "@/hooks/useAppTheme";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { ReactNode, useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View, type ViewStyle } from "react-native";
 import AppText from "./AppText";
 
 interface AppHeaderProps {
@@ -13,64 +16,128 @@ interface AppHeaderProps {
     /** Defaults to the driver's unread count. */
     notificationCount?: number;
     right?: ReactNode;
+    /**
+     * On the blue header band (HeroHeader's bar): see-through white buttons
+     * and white icons, no bar of its own behind them.
+     */
+    onBlue?: boolean;
+    /**
+     * Just the bell and the menu button, with no bar around them, for the
+     * right end of a NavHeader on screens stacked above the tabs. White round
+     * buttons, like NavHeader's back button.
+     */
+    compact?: boolean;
 }
 
+/*
+| The menu and bell buttons, with the side menu they open. On the page by
+| default, on the blue band with onBlue, or beside a NavHeader's title with
+| compact.
+*/
 export default function AppHeader({
     appName = "Dollar Traq",
     onNotificationPress,
     notificationCount,
     right,
+    onBlue = false,
+    compact = false,
 }: AppHeaderProps) {
     const theme = useAppTheme();
-    const isDark = theme.background === "#0D0F14";
+    const { isDark } = useThemeContext();
     const [drawerOpen, setDrawerOpen] = useState(false);
 
-    const iconBg = isDark ? "#1E2128" : "#ECF0EE";
-    const iconColor = isDark ? "#9CA3AF" : "#4B5563";
+    const iconBg = onBlue ? theme.headerButton : compact ? theme.card : theme.cardSecondary;
+    const iconColor = onBlue ? theme.onHeader : theme.text;
+    // The ring around the unread count: whatever is behind the button.
+    const badgeRing = onBlue ? theme.headerBg : compact ? theme.background : undefined;
+    // Beside a NavHeader: the same soft lift and faint edge as its back button.
+    const lift: ViewStyle | null = compact
+        ? {
+              ...(isDark ? null : CardShadow),
+              borderWidth: StyleSheet.hairlineWidth,
+              borderColor: theme.cardBorder,
+          }
+        : null;
+
+    const menuButton = (
+        <Pressable
+            onPress={() => setDrawerOpen(true)}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel="Menu"
+            style={({ pressed }) => [
+                styles.iconBtn,
+                compact && styles.compactBtn,
+                { backgroundColor: iconBg, opacity: pressed ? 0.7 : 1 },
+                lift,
+            ]}>
+            <MaterialCommunityIcons name="menu" size={22} color={iconColor} />
+        </Pressable>
+    );
+
+    const bell = (
+        <NotificationBell
+            onPress={onNotificationPress}
+            count={notificationCount}
+            iconSize={22}
+            iconColor={iconColor}
+            backgroundColor={iconBg}
+            badgeBorderColor={badgeRing}
+            style={compact ? { ...styles.compactBtn, ...lift } : undefined}
+        />
+    );
+
+    const drawer = (
+        <LoadDrawer
+            visible={drawerOpen}
+            onClose={() => setDrawerOpen(false)}
+        />
+    );
+
+    if (compact) {
+        return (
+            <>
+                <View style={styles.compactRow}>
+                    {right}
+                    {bell}
+                    {menuButton}
+                </View>
+                {drawer}
+            </>
+        );
+    }
 
     return (
         <>
-            <View style={[styles.container, { backgroundColor: theme.card }]}>
-                {/* Hamburger menu */}
-                <Pressable
-                    onPress={() => setDrawerOpen(true)}
-                    hitSlop={10}
-                    style={[styles.iconBtn, { backgroundColor: iconBg }]}>
-                    <MaterialCommunityIcons
-                        name="menu"
-                        size={22}
-                        color={iconColor}
-                    />
-                </Pressable>
+            <View
+                style={[
+                    styles.container,
+                    !onBlue && { backgroundColor: theme.background },
+                ]}>
+                {menuButton}
 
-                {/* Brand center */}
                 <View style={styles.brand}>
-                    
-                        
-                
-                    <AppText variant="title" style={{ color: theme.text }}>
-                        {appName}
-                    </AppText>
+                    {appName ? (
+                        <AppText
+                            variant="title"
+                            numberOfLines={1}
+                            style={{
+                                color: onBlue ? theme.onHeader : theme.text,
+                                fontFamily: Fonts.bold,
+                                fontSize: 16,
+                            }}>
+                            {appName}
+                        </AppText>
+                    ) : null}
                 </View>
 
-                {/* Right slot */}
                 <View style={styles.rightSlot}>
                     {right}
-
-                    <NotificationBell
-                        onPress={onNotificationPress}
-                        count={notificationCount}
-                        iconSize={22}
-                        iconColor={iconColor}
-                        backgroundColor={iconBg}
-                    />
+                    {bell}
                 </View>
             </View>
 
-            <LoadDrawer
-                visible={drawerOpen}
-                onClose={() => setDrawerOpen(false)}
-            />
+            {drawer}
         </>
     );
 }
@@ -81,30 +148,38 @@ const styles = StyleSheet.create({
         alignItems: "center",
         justifyContent: "space-between",
         paddingHorizontal: 16,
-        paddingVertical: 12,
+        paddingVertical: 8,
     },
     brand: {
+        flex: 1,
         flexDirection: "row",
         alignItems: "center",
-        gap: 8,
-    },
-    logoBox: {
-        width: 32,
-        height: 32,
-        borderRadius: 9,
         justifyContent: "center",
-        alignItems: "center",
+        gap: 8,
+        paddingHorizontal: 10,
     },
     rightSlot: {
         flexDirection: "row",
         alignItems: "center",
         gap: 8,
     },
+    /* The same size as the bell, and as LoadHeader's buttons. */
     iconBtn: {
         width: 42,
         height: 42,
-        borderRadius: 12,
+        borderRadius: 21,
         justifyContent: "center",
         alignItems: "center",
+    },
+    compactRow: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 8,
+    },
+    /* NavHeader's back button size. */
+    compactBtn: {
+        width: 40,
+        height: 40,
+        borderRadius: 20,
     },
 });

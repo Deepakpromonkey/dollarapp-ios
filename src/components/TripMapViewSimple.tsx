@@ -1,3 +1,5 @@
+import { Fonts } from '@/constants/fonts';
+import { Radius } from '@/constants/theme';
 import { useAppTheme } from '@/hooks/useAppTheme';
 import { StyleSheet, Text, View, ViewStyle } from 'react-native';
 
@@ -10,10 +12,10 @@ export default function TripMapViewSimple({ style }: TripMapViewSimpleProps) {
 
   return (
     <View style={[styles.container, style, { backgroundColor: theme.cardSecondary }]}>
-      <Text style={[styles.text, { color: theme.secondaryText }]}>
+      <Text style={[styles.text, { color: theme.text }]}>
         Map View
       </Text>
-      <Text style={[styles.subtext]}>
+      <Text style={[styles.subtext, { color: theme.secondaryText }]}>
         Configure Google Maps API key to see map
       </Text>
     </View>
@@ -25,14 +27,19 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    borderRadius: 12,
+    borderRadius: Radius.lg,
+    padding: 20,
   },
   text: {
+    fontFamily: Fonts.bold,
     fontSize: 18,
-    fontWeight: '600',
-    marginBottom: 8,
+    lineHeight: 23,
+    marginBottom: 6,
   },
   subtext: {
+    fontFamily: Fonts.regular,
     fontSize: 14,
+    lineHeight: 20,
+    textAlign: 'center',
   },
 });

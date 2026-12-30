@@ -1,6 +1,9 @@
 import AppButton from "@/components/AppButton";
 import AppText from "@/components/AppText";
 import NavHeader from "@/components/NavHeader";
+import Card from "@/components/ui/Card";
+import Chip from "@/components/ui/Chip";
+import IconBadge, { type Tone } from "@/components/ui/IconBadge";
 import { Fonts } from "@/constants/fonts";
 import { useNotifications } from "@/context/NotificationsContext";
 import { useAppTheme } from "@/hooks/useAppTheme";
@@ -34,30 +37,38 @@ type Glyph = keyof typeof MaterialCommunityIcons.glyphMap;
 
 interface TypeLook {
     icon: Glyph;
-    color: string;
+    /** The badge's tint: what kind of news it is. */
+    tone: Tone;
 }
 
-const BLUE = "#2563EB";
-const GREEN = "#22C55E";
-const AMBER = "#F59E0B";
-const RED = "#EF4444";
-
-/* Types the app does not know yet still get a row: a plain bell. */
+/*
+| Each kind of alert in its own tinted square, so the inbox reads at a
+| glance: blue for news (a new load, a message), green for something done,
+| amber for a reminder or a warning (tracking off), red for a problem the
+| driver has to fix (lost GPS, a declined ID). Types the app does not know
+| yet still get a row: a plain blue bell.
+*/
 const TYPE_LOOK: Record<string, TypeLook> = {
-    load_assigned: { icon: "truck-plus-outline", color: BLUE },
-    chat_message: { icon: "message-text-outline", color: BLUE },
-    gps_lost: { icon: "crosshairs-off", color: RED },
-    tracking_disabled: { icon: "map-marker-alert-outline", color: AMBER },
-    stop_arrival: { icon: "map-marker-check-outline", color: GREEN },
-    arrival_reminder: { icon: "map-marker-radius-outline", color: AMBER },
-    equipment_reminder: { icon: "camera-outline", color: AMBER },
-    finish_reminder: { icon: "flag-checkered", color: AMBER },
-    identity_verified: { icon: "shield-check-outline", color: GREEN },
-    identity_declined: { icon: "shield-alert-outline", color: RED },
+    load_assigned: { icon: "truck-plus-outline", tone: "brand" },
+    chat_message: { icon: "message-text-outline", tone: "brand" },
+    gps_lost: { icon: "crosshairs-off", tone: "red" },
+    tracking_disabled: { icon: "map-marker-alert-outline", tone: "amber" },
+    stop_arrival: { icon: "map-marker-check-outline", tone: "green" },
+    arrival_reminder: { icon: "map-marker-radius-outline", tone: "amber" },
+    equipment_reminder: { icon: "camera-outline", tone: "amber" },
+    finish_reminder: { icon: "flag-checkered", tone: "amber" },
+    identity_verified: { icon: "shield-check-outline", tone: "green" },
+    identity_declined: { icon: "shield-alert-outline", tone: "red" },
 };
 
-function lookFor(type: string, fallbackColor: string): TypeLook {
-    return TYPE_LOOK[type] ?? { icon: "bell-outline", color: fallbackColor };
+function lookFor(type: string): TypeLook {
+    return TYPE_LOOK[type] ?? { icon: "bell-outline", tone: "brand" };
+}
+
+/* The hairline between two rows inside a card, starting after the icon. */
+function RowDivider() {
+    const theme = useAppTheme();
+    return <View style={[styles.divider, { backgroundColor: theme.border }]} />;
 }
 
 const MONTHS = [
@@ -93,6 +104,16 @@ function whenLabel(iso: string, todayStart: number): string {
 interface Section {
     title: string;
     data: AppNotification[];
+}
+
+/*
+| A day's rows drawn as one white card: the list gets a single item per
+| section, the rows of that day, so the card can hold them all.
+*/
+interface CardSection {
+    key: string;
+    title: string;
+    data: AppNotification[][];
 }
 
 interface Inbox {
@@ -299,31 +320,28 @@ export default function NotificationsScreen() {
         return result;
     }, [items, todayStart]);
 
-    const renderItem = ({ item }: { item: AppNotification }) => {
+    /* The same days, each drawn as one card holding that day's rows. */
+    const cardSections = useMemo<CardSection[]>(
+        () => sections.map((s) => ({ key: s.title, title: s.title, data: [s.data] })),
+        [sections],
+    );
+
+    const renderRow = (item: AppNotification) => {
         const unread = !item.read_at;
-        const look = lookFor(item.type, theme.secondaryText);
+        const look = lookFor(item.type);
 
         return (
             <Pressable
                 onPress={() => handlePress(item)}
                 accessibilityRole="button"
                 accessibilityHint={unread ? "Unread" : undefined}
-                style={({ pressed }) => [
-                    styles.row,
-                    {
-                        backgroundColor: theme.card,
-                        borderColor: unread ? `${theme.primaryButton}40` : theme.cardSecondary,
-                        opacity: pressed ? 0.7 : 1,
-                    },
-                ]}>
-                <View style={[styles.iconCircle, { backgroundColor: `${look.color}18` }]}>
-                    <MaterialCommunityIcons name={look.icon} size={20} color={look.color} />
-                </View>
+                style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}>
+                <IconBadge icon={look.icon} tone={look.tone} />
 
                 <View style={styles.rowBody}>
                     <View style={styles.rowTitleLine}>
                         <AppText
-                            variant="label1"
+                            variant="label"
                             numberOfLines={2}
                             style={{
                                 flex: 1,
@@ -333,38 +351,41 @@ export default function NotificationsScreen() {
                             {item.title}
                         </AppText>
                         {item.occurrences > 1 && (
-                            <View style={[styles.repeatPill, { backgroundColor: theme.cardSecondary }]}>
-                                <AppText
-                                    variant="tiny"
-                                    style={{ color: theme.secondaryText, fontFamily: Fonts.semiBold }}>
-                                    ×{item.occurrences}
-                                </AppText>
-                            </View>
+                            <Chip label={`×${item.occurrences}`} tone="grey" />
                         )}
+                        {unread ? (
+                            <View style={[styles.unreadDot, { backgroundColor: theme.accent }]} />
+                        ) : null}
                     </View>
 
                     {item.body ? (
                         <AppText
                             variant="caption"
                             numberOfLines={3}
-                            style={{ color: unread ? theme.text : theme.secondaryText }}>
+                            style={{ color: theme.secondaryText }}>
                             {item.body}
                         </AppText>
                     ) : null}
 
-                    <AppText variant="tiny" style={{ color: theme.secondaryText }}>
+                    <AppText variant="tiny" style={{ color: theme.secondaryText, marginTop: 2 }}>
                         {whenLabel(item.created_at, todayStart)}
                     </AppText>
                 </View>
-
-                {unread ? (
-                    <View style={[styles.unreadDot, { backgroundColor: theme.primaryButton }]} />
-                ) : (
-                    <View style={styles.unreadDotSpace} />
-                )}
             </Pressable>
         );
     };
+
+    /* One day's rows in a white card, a hairline between them. */
+    const renderItem = ({ item: rows }: { item: AppNotification[] }) => (
+        <Card padding={0}>
+            {rows.map((item, index) => (
+                <View key={item.uuid}>
+                    {index > 0 ? <RowDivider /> : null}
+                    {renderRow(item)}
+                </View>
+            ))}
+        </Card>
+    );
 
     const renderFooter = () => {
         if (loadingMore) {
@@ -380,7 +401,9 @@ export default function NotificationsScreen() {
                     <AppText variant="caption" style={{ color: theme.secondaryText, textAlign: "center" }}>
                         {moreError}
                     </AppText>
-                    <AppText variant="caption" style={{ color: theme.primaryButton, marginTop: 4 }}>
+                    <AppText
+                        variant="caption"
+                        style={{ color: theme.accentText, fontFamily: Fonts.semiBold, marginTop: 4 }}>
                         Tap to try again
                     </AppText>
                 </Pressable>
@@ -392,35 +415,43 @@ export default function NotificationsScreen() {
     let body;
     if (phase === "loading") {
         body = (
-            <View style={styles.centered}>
+            <View style={styles.loadingWrap}>
                 <ActivityIndicator size="large" color={theme.primaryButton} />
             </View>
         );
     } else if (phase === "failed") {
         body = (
             <View style={styles.centered}>
-                <MaterialCommunityIcons name="bell-off-outline" size={40} color={theme.secondaryText} />
-                <AppText variant="body" style={{ color: theme.text, textAlign: "center" }}>
-                    {"Couldn't load your notifications"}
-                </AppText>
-                {error ? (
-                    <AppText variant="caption" style={{ color: theme.secondaryText, textAlign: "center" }}>
-                        {error}
+                <Card style={styles.emptyCard}>
+                    <View style={[styles.emptyArt, { backgroundColor: theme.dangerTint }]}>
+                        <MaterialCommunityIcons
+                            name="bell-off-outline"
+                            size={32}
+                            color={theme.dangerText}
+                        />
+                    </View>
+                    <AppText variant="h3" style={{ color: theme.text, textAlign: "center" }}>
+                        {"Couldn't load your notifications"}
                     </AppText>
-                ) : null}
-                <AppButton title="Try again" onPress={handleRetry} style={styles.retryButton} />
+                    {error ? (
+                        <AppText
+                            variant="caption"
+                            style={{ color: theme.secondaryText, textAlign: "center" }}>
+                            {error}
+                        </AppText>
+                    ) : null}
+                    <AppButton title="Try again" onPress={handleRetry} style={styles.retryButton} />
+                </Card>
             </View>
         );
     } else {
         body = (
             <SectionList
-                sections={sections}
-                keyExtractor={(item) => item.uuid}
+                sections={cardSections}
+                keyExtractor={() => "rows"}
                 renderItem={renderItem}
                 renderSectionHeader={({ section }) => (
-                    <AppText
-                        variant="caption"
-                        style={[styles.sectionTitle, { color: theme.secondaryText, backgroundColor: theme.background }]}>
+                    <AppText variant="h3" style={[styles.sectionTitle, { color: theme.text }]}>
                         {section.title}
                     </AppText>
                 )}
@@ -429,53 +460,58 @@ export default function NotificationsScreen() {
                     items.length > 0 || error ? (
                         <View style={styles.listHeader}>
                             {error ? (
-                                <View style={styles.errorBanner}>
-                                    <AppText variant="caption" style={{ color: RED }}>
+                                <Card
+                                    padding={12}
+                                    style={[
+                                        styles.errorBanner,
+                                        {
+                                            backgroundColor: theme.dangerTint,
+                                            borderColor: theme.dangerTint,
+                                        },
+                                    ]}>
+                                    <IconBadge
+                                        icon="alert-circle-outline"
+                                        tone="red"
+                                        size="sm"
+                                        style={{ backgroundColor: theme.card }}
+                                    />
+                                    <AppText
+                                        variant="caption"
+                                        style={{ color: theme.dangerText, flex: 1 }}>
                                         {error}
                                     </AppText>
-                                </View>
+                                </Card>
                             ) : null}
                             {items.length > 0 ? (
-                                <View style={styles.summaryRow}>
-                                    <AppText variant="caption" style={{ color: theme.secondaryText }}>
-                                        {unreadCount > 0 ? `${unreadCount} unread` : "All caught up"}
-                                    </AppText>
-                                    {hasUnreadRows ? (
-                                        <Pressable
-                                            onPress={handleMarkAllRead}
-                                            disabled={markingAll}
-                                            hitSlop={10}
-                                            accessibilityRole="button"
-                                            style={({ pressed }) => [
-                                                styles.markAll,
-                                                { opacity: pressed || markingAll ? 0.6 : 1 },
-                                            ]}>
-                                            <MaterialCommunityIcons
-                                                name="check-all"
-                                                size={16}
-                                                color={theme.primaryButton}
-                                            />
-                                            <AppText
-                                                variant="caption"
-                                                style={{ color: theme.primaryButton, fontFamily: Fonts.semiBold }}>
-                                                Mark all read
-                                            </AppText>
-                                        </Pressable>
-                                    ) : null}
-                                </View>
+                                <Chip
+                                    label={unreadCount > 0 ? `${unreadCount} unread` : "All caught up"}
+                                    tone={unreadCount > 0 ? "brand" : "green"}
+                                    dot={unreadCount > 0}
+                                    icon={unreadCount > 0 ? undefined : "check-all"}
+                                />
                             ) : null}
                         </View>
                     ) : null
                 }
                 ListEmptyComponent={
-                    <View style={styles.empty}>
-                        <MaterialCommunityIcons name="bell-outline" size={40} color={theme.secondaryText} />
-                        <AppText variant="body" style={{ color: theme.text, textAlign: "center" }}>
-                            No notifications yet
-                        </AppText>
-                        <AppText variant="caption" style={{ color: theme.secondaryText, textAlign: "center" }}>
-                            New loads, messages from your broker and tracking alerts will show up here.
-                        </AppText>
+                    <View style={styles.emptyWrap}>
+                        <Card style={styles.emptyCard}>
+                            <View style={[styles.emptyArt, { backgroundColor: theme.accentTint }]}>
+                                <MaterialCommunityIcons
+                                    name="bell-outline"
+                                    size={32}
+                                    color={theme.accentText}
+                                />
+                            </View>
+                            <AppText variant="h3" style={{ color: theme.text, textAlign: "center" }}>
+                                No notifications yet
+                            </AppText>
+                            <AppText
+                                variant="caption"
+                                style={{ color: theme.secondaryText, textAlign: "center" }}>
+                                New loads, messages from your broker and tracking alerts will show up here.
+                            </AppText>
+                        </Card>
                     </View>
                 }
                 ListFooterComponent={renderFooter}
@@ -499,111 +535,130 @@ export default function NotificationsScreen() {
         );
     }
 
+    /* Shown when it was before: the list is up, and something on it is unread. */
+    const markAllButton =
+        phase === "ready" && items.length > 0 && hasUnreadRows ? (
+            <Pressable
+                onPress={handleMarkAllRead}
+                disabled={markingAll}
+                hitSlop={10}
+                accessibilityRole="button"
+                style={({ pressed }) => [
+                    styles.markAll,
+                    { opacity: pressed || markingAll ? 0.6 : 1 },
+                ]}>
+                <MaterialCommunityIcons name="check-all" size={18} color={theme.accentText} />
+                <AppText variant="label" style={{ color: theme.accentText }}>
+                    Mark all read
+                </AppText>
+            </Pressable>
+        ) : undefined;
+
     return (
         <SafeAreaView
             edges={["top"]}
             style={[styles.screen, { backgroundColor: theme.background }]}>
-            <NavHeader title="Notifications" />
+            <NavHeader title="Notifications" right={markAllButton} />
             {body}
         </SafeAreaView>
     );
 }
 
+/* Where a row's text starts inside its card: padding, the badge, the gap. */
+const ROW_INSET = 16 + 40 + 12;
+
 const styles = StyleSheet.create({
     screen: { flex: 1 },
-    centered: {
+    loadingWrap: {
         flex: 1,
         justifyContent: "center",
         alignItems: "center",
-        paddingHorizontal: 32,
-        gap: 10,
+    },
+    centered: {
+        flex: 1,
+        justifyContent: "center",
+        paddingHorizontal: 16,
+        paddingBottom: 32,
+    },
+    /* Nothing to show, or nothing loaded: a centred card with a big tinted circle. */
+    emptyCard: {
+        alignItems: "center",
+        gap: 12,
+        paddingVertical: 32,
+        paddingHorizontal: 24,
+    },
+    emptyArt: {
+        width: 72,
+        height: 72,
+        borderRadius: 36,
+        justifyContent: "center",
+        alignItems: "center",
+        marginBottom: 4,
     },
     retryButton: {
         marginTop: 8,
         alignSelf: "stretch",
     },
+    emptyWrap: {
+        flex: 1,
+        justifyContent: "center",
+        paddingVertical: 32,
+    },
     listContent: {
-        paddingHorizontal: 20,
-        paddingTop: 12,
-        gap: 8,
+        paddingHorizontal: 16,
     },
     listContentEmpty: {
         flexGrow: 1,
     },
     listHeader: {
-        gap: 8,
-    },
-    summaryRow: {
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "space-between",
-        paddingHorizontal: 4,
+        gap: 12,
+        paddingTop: 4,
     },
     markAll: {
         flexDirection: "row",
         alignItems: "center",
-        gap: 4,
+        gap: 6,
     },
     errorBanner: {
-        borderRadius: 10,
-        borderWidth: 1,
-        borderColor: "#EF444440",
-        backgroundColor: "#EF444418",
-        padding: 12,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 10,
     },
     sectionTitle: {
-        paddingHorizontal: 4,
-        paddingTop: 8,
-        paddingBottom: 2,
+        paddingTop: 20,
+        paddingBottom: 10,
     },
     row: {
         flexDirection: "row",
         alignItems: "flex-start",
         gap: 12,
-        padding: 14,
-        borderRadius: 14,
-        borderWidth: 1,
-    },
-    iconCircle: {
-        width: 38,
-        height: 38,
-        borderRadius: 19,
-        justifyContent: "center",
-        alignItems: "center",
+        paddingHorizontal: 16,
+        paddingVertical: 14,
+        minHeight: 60,
     },
     rowBody: {
         flex: 1,
-        gap: 4,
+        minWidth: 0,
+        gap: 3,
     },
     rowTitleLine: {
         flexDirection: "row",
         alignItems: "flex-start",
         gap: 8,
     },
-    repeatPill: {
-        paddingHorizontal: 8,
-        paddingVertical: 2,
-        borderRadius: 10,
-    },
+    /* Unread: a small brand dot level with the title's first line. */
     unreadDot: {
-        width: 10,
-        height: 10,
+        width: 9,
+        height: 9,
         borderRadius: 5,
         marginTop: 6,
     },
-    unreadDotSpace: {
-        width: 10,
+    divider: {
+        height: StyleSheet.hairlineWidth,
+        marginLeft: ROW_INSET,
     },
     footer: {
         paddingVertical: 20,
         alignItems: "center",
-    },
-    empty: {
-        flex: 1,
-        justifyContent: "center",
-        alignItems: "center",
-        paddingHorizontal: 32,
-        paddingVertical: 48,
-        gap: 10,
     },
 });

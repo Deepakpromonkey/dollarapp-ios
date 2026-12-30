@@ -1,4 +1,6 @@
 import AppText from "@/components/AppText";
+import { Fonts } from "@/constants/fonts";
+import { Radius, type AppTheme } from "@/constants/theme";
 import { useAppTheme } from "@/hooks/useAppTheme";
 import { livenessBadge, type LivenessState } from "@/utils/liveness";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
@@ -23,6 +25,36 @@ interface ProfileHeroCardProps {
     onAvatarPress?: () => void;
 }
 
+const AVATAR = 76;
+/* The white ring around the photo. */
+const RING = 3;
+
+/**
+ * The colors of the identity-check chip, from the theme so they read in dark
+ * mode too. The label, icon and whether a tap does anything still come from
+ * utils/liveness.
+ */
+export function livenessChipColors(
+    state: LivenessState,
+    theme: AppTheme,
+): { color: string; bg: string } {
+    switch (state) {
+        case "approved":
+            return { color: theme.successText, bg: theme.successTint };
+        // Not finished yet, so amber like a warning: only a passed check is green.
+        case "in_review":
+        case "unverified":
+            return { color: theme.warningText, bg: theme.warningTint };
+        case "declined":
+            return { color: theme.dangerText, bg: theme.dangerTint };
+    }
+}
+
+/*
+| Who is signed in, on the Profile tab's blue band: the photo in a white ring
+| (tap to view, the small camera button to change it), the name in white,
+| the role and carrier, the contact lines, and the ID-check chip.
+*/
 export default function ProfileHeroCard({
     name,
     role,
@@ -39,35 +71,47 @@ export default function ProfileHeroCard({
     onAvatarPress,
 }: ProfileHeroCardProps) {
     const theme = useAppTheme();
-    const badge = liveness ? livenessBadge(liveness, theme.primaryButton) : null;
+    // The label, icon and tap rule from utils/liveness; the colors from the theme.
+    const badge = liveness
+        ? { ...livenessBadge(liveness, theme.primaryButton), ...livenessChipColors(liveness, theme) }
+        : null;
     const badgeTappable = !!badge?.actionable && !!onLivenessPress && !livenessBusy;
+    // What follows the role: the designation when there is one, else the carrier.
+    const affiliation = designation || company;
 
     return (
-        <View style={[styles.card, { backgroundColor: theme.card }]}>
+        <View style={styles.hero}>
             <View style={styles.avatarWrapper}>
                 <Pressable onPress={onAvatarPress} disabled={isUploading}>
-                    {avatarUri ? (
-                        <Image source={{ uri: avatarUri }} style={styles.avatar} />
-                    ) : (
-                        <View
-                            style={[
-                                styles.avatar,
-                                styles.avatarPlaceholder,
-                                { backgroundColor: theme.cardSecondary },
-                            ]}>
-                            <AppText
-                                style={{
-                                    fontSize: 26,
-                                    color: theme.secondaryText,
-                                }}>
-                                {name.charAt(0).toUpperCase()}
-                            </AppText>
-                        </View>
-                    )}
+                    <View style={[styles.ring, { borderColor: theme.onHeader }]}>
+                        {avatarUri ? (
+                            <Image
+                                source={{ uri: avatarUri }}
+                                style={[styles.avatar, { backgroundColor: theme.accentTint }]}
+                            />
+                        ) : (
+                            <View
+                                style={[
+                                    styles.avatar,
+                                    styles.avatarPlaceholder,
+                                    { backgroundColor: theme.accentTint },
+                                ]}>
+                                <AppText
+                                    style={{
+                                        fontSize: 30,
+                                        fontFamily: Fonts.bold,
+                                        color: theme.accentText,
+                                    }}>
+                                    {name.charAt(0).toUpperCase()}
+                                </AppText>
+                            </View>
+                        )}
+                    </View>
                 </Pressable>
 
                 {isUploading && (
                     <View style={styles.loadingOverlay}>
+                        {/* White over the photo, in both themes. */}
                         <ActivityIndicator color="#FFFFFF" size="small" />
                     </View>
                 )}
@@ -79,60 +123,74 @@ export default function ProfileHeroCard({
                         styles.cameraBtn,
                         {
                             backgroundColor: theme.primaryButton,
+                            borderColor: theme.onHeader,
                             opacity: pressed || isUploading ? 0.7 : 1,
                         },
                     ]}>
                     <MaterialCommunityIcons
                         name="camera"
-                        size={12}
-                        color={theme.card}
+                        size={14}
+                        color={theme.onPrimary}
                     />
                 </Pressable>
             </View>
 
             <View style={styles.info}>
-                <AppText variant="body" style={{ color: theme.text }}>
+                <AppText variant="h2" style={{ color: theme.onHeader }} numberOfLines={2}>
                     {name}
                 </AppText>
-                <AppText
-                    variant="caption"
-                    style={{ color: theme.secondaryText, marginTop: 2 }}>
-                    {role}
-                    {designation ? ` · ${designation}` : company ? ` · ${company}` : ""}
-                </AppText>
 
-                {(email || phone) && (
+                {/* The role in a small see-through pill, the carrier beside it. */}
+                <View style={styles.roleRow}>
+                    <View style={[styles.rolePill, { backgroundColor: theme.headerButton }]}>
+                        <AppText style={{ ...styles.roleText, color: theme.onHeader }}>
+                            {role}
+                        </AppText>
+                    </View>
+                    {affiliation ? (
+                        <AppText
+                            variant="caption"
+                            numberOfLines={1}
+                            style={{ color: theme.onHeaderMuted, flexShrink: 1 }}>
+                            {affiliation}
+                        </AppText>
+                    ) : null}
+                </View>
+
+                {email || phone ? (
                     <View style={styles.contactInfo}>
-                        {email && (
+                        {email ? (
                             <View style={styles.contactRow}>
                                 <MaterialCommunityIcons
                                     name="email-outline"
                                     size={14}
-                                    color={theme.secondaryText}
+                                    color={theme.onHeaderMuted}
                                 />
                                 <AppText
-                                    variant="tiny"
-                                    style={{ color: theme.secondaryText }}>
+                                    variant="caption"
+                                    numberOfLines={1}
+                                    style={{ color: theme.onHeaderMuted, flexShrink: 1 }}>
                                     {email}
                                 </AppText>
                             </View>
-                        )}
-                        {phone && (
+                        ) : null}
+                        {phone ? (
                             <View style={styles.contactRow}>
                                 <MaterialCommunityIcons
                                     name="phone-outline"
                                     size={14}
-                                    color={theme.secondaryText}
+                                    color={theme.onHeaderMuted}
                                 />
                                 <AppText
-                                    variant="tiny"
-                                    style={{ color: theme.secondaryText }}>
+                                    variant="caption"
+                                    numberOfLines={1}
+                                    style={{ color: theme.onHeaderMuted, flexShrink: 1 }}>
                                     {phone}
                                 </AppText>
                             </View>
-                        )}
+                        ) : null}
                     </View>
-                )}
+                ) : null}
 
                 {badge && (
                     <Pressable
@@ -145,32 +203,25 @@ export default function ProfileHeroCard({
                             styles.livenessBadge,
                             {
                                 backgroundColor: badge.bg,
-                                borderColor: badge.border,
                                 opacity: pressed && badgeTappable ? 0.7 : 1,
                             },
                         ]}>
                         {livenessBusy ? (
-                            <ActivityIndicator size={12} color={badge.color} />
+                            <ActivityIndicator size={14} color={badge.color} />
                         ) : (
                             <MaterialCommunityIcons
                                 name={badge.icon}
-                                size={12}
+                                size={15}
                                 color={badge.color}
                             />
                         )}
-                        <AppText
-                            variant="tiny"
-                            style={{
-                                color: badge.color,
-                                fontWeight: "700",
-                                letterSpacing: 0.4,
-                            }}>
+                        <AppText style={{ ...styles.badgeText, color: badge.color }}>
                             {badge.label}
                         </AppText>
                         {badge.actionable && !livenessBusy && (
                             <MaterialCommunityIcons
                                 name="chevron-right"
-                                size={12}
+                                size={15}
                                 color={badge.color}
                             />
                         )}
@@ -181,67 +232,104 @@ export default function ProfileHeroCard({
     );
 }
 
+const RING_SIZE = AVATAR + RING * 2;
+
 const styles = StyleSheet.create({
-    card: {
+    hero: {
         flexDirection: "row",
         alignItems: "center",
-        borderRadius: 16,
-        padding: 16,
-        gap: 14,
+        gap: 16,
+        paddingHorizontal: 20,
+        paddingTop: 6,
+        paddingBottom: 6,
+    },
+    info: {
+        flex: 1,
+        minWidth: 0,
     },
     avatarWrapper: {
         position: "relative",
     },
+    ring: {
+        width: RING_SIZE,
+        height: RING_SIZE,
+        borderRadius: RING_SIZE / 2,
+        borderWidth: RING,
+        justifyContent: "center",
+        alignItems: "center",
+    },
     avatar: {
-        width: 68,
-        height: 68,
-        borderRadius: 16,
+        width: AVATAR,
+        height: AVATAR,
+        borderRadius: AVATAR / 2,
     },
     avatarPlaceholder: {
         justifyContent: "center",
         alignItems: "center",
     },
+    /* Over the photo inside the ring. */
     loadingOverlay: {
-        ...StyleSheet.absoluteFill,
+        position: "absolute",
+        top: RING,
+        left: RING,
+        width: AVATAR,
+        height: AVATAR,
         backgroundColor: "rgba(0,0,0,0.4)",
-        borderRadius: 16,
+        borderRadius: AVATAR / 2,
         justifyContent: "center",
         alignItems: "center",
         zIndex: 10,
     },
     cameraBtn: {
         position: "absolute",
-        bottom: -4,
-        right: -4,
-        width: 22,
-        height: 22,
-        borderRadius: 11,
+        bottom: -2,
+        right: -2,
+        width: 30,
+        height: 30,
+        borderRadius: 15,
+        borderWidth: 2,
         justifyContent: "center",
         alignItems: "center",
         zIndex: 11,
     },
-    info: {
-        flex: 1,
-        gap: 0,
-    },
-    livenessBadge: {
-        marginTop: 8,
-        alignSelf: "flex-start",
+    roleRow: {
         flexDirection: "row",
         alignItems: "center",
-        gap: 4,
-        paddingHorizontal: 10,
-        paddingVertical: 4,
-        borderRadius: 20,
-        borderWidth: 1,
+        gap: 8,
+        marginTop: 6,
+    },
+    rolePill: {
+        paddingHorizontal: 9,
+        paddingVertical: 2,
+        borderRadius: Radius.pill,
+    },
+    roleText: {
+        fontFamily: Fonts.semiBold,
+        fontSize: 12,
+        lineHeight: 17,
     },
     contactInfo: {
         marginTop: 6,
-        gap: 3,
+        gap: 2,
     },
     contactRow: {
         flexDirection: "row",
         alignItems: "center",
+        gap: 6,
+    },
+    livenessBadge: {
+        marginTop: 10,
+        alignSelf: "flex-start",
+        flexDirection: "row",
+        alignItems: "center",
         gap: 5,
+        paddingHorizontal: 12,
+        paddingVertical: 6,
+        borderRadius: Radius.pill,
+    },
+    badgeText: {
+        fontFamily: Fonts.semiBold,
+        fontSize: 13,
+        lineHeight: 17,
     },
 });

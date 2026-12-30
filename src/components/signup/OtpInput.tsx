@@ -1,4 +1,6 @@
 import AppText from "@/components/AppText";
+import { Fonts } from "@/constants/fonts";
+import { Radius } from "@/constants/theme";
 import { useAppTheme } from "@/hooks/useAppTheme";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -35,7 +37,7 @@ const Cursor = ({ theme }: { theme: ReturnType<typeof useAppTheme> }) => {
         <Animated.View
             style={[
                 styles.cursor,
-                { backgroundColor: theme.secondaryText },
+                { backgroundColor: theme.primaryButton },
                 style,
             ]}
         />
@@ -149,10 +151,16 @@ export default function OtpInput({
                                 isFocused && focusedIndex === i;
                             const filled = digit !== "";
 
-                            let borderColor: any = theme.cardSecondary;
-                            if (hasError) borderColor = theme.err;
-                            else if (isCurrentFocus || filled)
+                            // White boxes with a thin grey edge; the box being typed in and the filled ones turn brand blue.
+                            let borderColor: string = theme.border;
+                            let borderWidth = 1;
+                            if (hasError) {
+                                borderColor = theme.err;
+                                borderWidth = 1.5;
+                            } else if (isCurrentFocus || filled) {
                                 borderColor = theme.primaryButton;
+                                borderWidth = 1.5;
+                            }
 
                             return (
                                 <View
@@ -160,13 +168,16 @@ export default function OtpInput({
                                     style={[
                                         styles.boxWrapper,
                                         {
-                                            borderColor: borderColor as any,
+                                            backgroundColor: theme.card,
+                                            borderColor,
+                                            borderWidth,
                                         },
                                     ]}>
                                     {digit ? (
                                         <AppText
                                             style={[
-                                                { color: theme.text as any },
+                                                styles.digit,
+                                                { color: theme.text },
                                             ]}>
                                             {digit}
                                         </AppText>
@@ -194,22 +205,24 @@ const styles = StyleSheet.create({
     },
     row: {
         flexDirection: "row",
-        gap: 10,
+        gap: 8,
     },
     boxWrapper: {
         flex: 1,
-        height: 62,
-        borderRadius: 14,
-        borderWidth: 1.5,
+        maxWidth: 52,
+        height: 58,
+        borderRadius: Radius.sm,
         justifyContent: "center",
         alignItems: "center",
         overflow: "hidden",
     },
-
+    digit: {
+        fontFamily: Fonts.bold,
+        fontSize: 22,
+    },
     cursor: {
         width: 2,
         height: 24,
-
         borderRadius: 1,
     },
 });

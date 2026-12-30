@@ -1,6 +1,9 @@
 import AppText from "@/components/AppText";
+import Card from "@/components/ui/Card";
+import IconBadge from "@/components/ui/IconBadge";
+import { Fonts } from "@/constants/fonts";
+import { Radius } from "@/constants/theme";
 import { useAppTheme } from "@/hooks/useAppTheme";
-import MaterialIcons from "@expo/vector-icons/build/MaterialIcons";
 import {
     ActivityIndicator,
     Pressable,
@@ -25,13 +28,26 @@ interface Props {
  *
  * Shown in place of (or above) the content rather than instead of the whole
  * screen, so pull to refresh and anything already loaded stay usable.
+ *
+ * A soft red card: the warning sign in a white square, the reason, and a
+ * small blue "Try again" pill at the end.
  */
 export default function RetryNotice({ title, message, onRetry, busy = false, style }: Props) {
     const theme = useAppTheme();
 
     return (
-        <View style={[styles.card, { backgroundColor: theme.card }, style]}>
-            <MaterialIcons name="error-outline" size={22} color={theme.err} />
+        <Card
+            padding={14}
+            style={[
+                styles.card,
+                { backgroundColor: theme.dangerTint, borderColor: theme.dangerTint },
+                style,
+            ]}>
+            <IconBadge
+                icon="alert-circle-outline"
+                tone="red"
+                style={{ backgroundColor: theme.card }}
+            />
             <View style={styles.text}>
                 <AppText variant="label" style={{ color: theme.text }}>
                     {title}
@@ -39,7 +55,7 @@ export default function RetryNotice({ title, message, onRetry, busy = false, sty
                 {message ? (
                     <AppText
                         variant="caption"
-                        style={{ color: theme.secondaryText, lineHeight: 19, marginTop: 2 }}>
+                        style={{ color: theme.secondaryText, marginTop: 2 }}>
                         {message}
                     </AppText>
                 ) : null}
@@ -54,23 +70,21 @@ export default function RetryNotice({ title, message, onRetry, busy = false, sty
                     style={({ pressed }) => [
                         styles.action,
                         styles.retry,
-                        { borderColor: theme.primaryButton, opacity: pressed ? 0.7 : 1 },
+                        { backgroundColor: theme.primaryButton, opacity: pressed ? 0.8 : 1 },
                     ]}>
                     <AppText
                         variant="caption"
-                        style={{ color: theme.primaryButton, fontWeight: "600" }}>
+                        style={{ color: theme.onPrimary, fontFamily: Fonts.bold }}>
                         Try again
                     </AppText>
                 </Pressable>
             )}
-        </View>
+        </Card>
     );
 }
 
 const styles = StyleSheet.create({
     card: {
-        borderRadius: 14,
-        padding: 16,
         flexDirection: "row",
         alignItems: "center",
         gap: 12,
@@ -83,9 +97,10 @@ const styles = StyleSheet.create({
         flexShrink: 0,
     },
     retry: {
-        borderWidth: 1,
-        borderRadius: 10,
-        paddingHorizontal: 12,
-        paddingVertical: 6,
+        height: 36,
+        borderRadius: Radius.pill,
+        paddingHorizontal: 16,
+        justifyContent: "center",
+        alignItems: "center",
     },
 });

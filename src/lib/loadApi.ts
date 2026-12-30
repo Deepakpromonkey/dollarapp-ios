@@ -99,4 +99,15 @@ export const loadApi = {
             `/shipments/${uuid}/journey/send-stop-otp`,
             { purpose },
         ),
+
+    /**
+     * Text the stop's own code, the one the broker's system made with the
+     * load, to the contact the broker named for the stop. The same code is
+     * then typed in and checked as before. Only once arrived at the stop;
+     * the API spaces the texts out (429 with `data.retry_after` seconds).
+     */
+    sendStopCode: (uuid: string, stopId: number) =>
+        api.post<Envelope<{ stop_id: number; sent_to: string; resend_in_seconds: number }>>(
+            `/shipments/${uuid}/stops/${stopId}/send-code`,
+        ),
 } as const;

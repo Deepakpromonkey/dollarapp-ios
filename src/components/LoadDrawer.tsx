@@ -1,16 +1,25 @@
 import AppText from "@/components/AppText";
+import IconBadge, { type Tone } from "@/components/ui/IconBadge";
 import { Fonts } from "@/constants/fonts";
+import { LINKS } from "@/constants/links";
+import { Radius } from "@/constants/theme";
 import { useNotifications } from "@/context/NotificationsContext";
 import { useAppTheme } from "@/hooks/useAppTheme";
+import { driverApi } from "@/lib/api";
 import { goToTab } from "@/utils/notificationRouting";
+import { openExternalLink } from "@/utils/openExternalLink";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { router, usePathname, type Href } from "expo-router";
 import { useEffect, useState } from "react";
 import {
     Animated,
     Dimensions,
+    Image,
     Modal,
+    Platform,
     Pressable,
+    ScrollView,
+    StatusBar,
     StyleSheet,
     TouchableWithoutFeedback,
     View,
@@ -19,12 +28,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/context/AuthContext";
 
 const DRAWER_WIDTH = Dimensions.get("window").width * 0.78;
-
-/*
-| theme.err is an 8-digit colour, so appending an alpha to it gave an invalid
-| one and the Log Out icon sat on no background at all.
-*/
-const DESTRUCTIVE_TINT = "#EF4444";
 
 interface DrawerItem {
     id: string;
@@ -35,6 +38,8 @@ interface DrawerItem {
     destructive?: boolean;
     /** A count shown at the end of the row, e.g. unread notifications. */
     count?: number;
+    /** The icon square's colour; the main screens are blue. */
+    tone?: Tone;
 }
 
 interface LoadDrawerProps {
@@ -50,8 +55,31 @@ export default function LoadDrawer({ visible, onClose }: LoadDrawerProps) {
     const [slideAnim] = useState(() => new Animated.Value(-DRAWER_WIDTH));
     const [backdropAnim] = useState(() => new Animated.Value(0));
 
-    const { logout } = useAuth();
+    const { logout, user, updateDriver } = useAuth();
     const { unreadCount } = useNotifications();
+
+    /*
+    | The driver's photo in the circle: the copy saved at sign-in, brought up
+    | to date each time the menu opens, so a photo changed on Profile shows
+    | here too and the next launch starts with it. The first letter stands in
+    | while there is none, or when it will not load.
+    */
+    const photo = user?.profilePic || null;
+    const [brokenPhoto, setBrokenPhoto] = useState<string | null>(null);
+
+    useEffect(() => {
+        if (!visible) return;
+        driverApi
+            .getProfile()
+            .then(({ data }) => {
+                const fresh = data?.data;
+                // An answer without the field: keep the photo shown rather than clear it.
+                if (!fresh || !("profile_picture_url" in fresh)) return;
+                const url = fresh.profile_picture_url || null;
+                if (url !== photo) return updateDriver({ profile_pic: url });
+            })
+            .catch(() => {});
+    }, [visible, photo, updateDriver]);
 
     useEffect(() => {
         if (visible) {
@@ -133,6 +161,63 @@ export default function LoadDrawer({ visible, onClose }: LoadDrawerProps) {
         },
     ];
 
+    /*
+    | Shortcuts to pages that are otherwise a tap or two deep. They open over
+    | whichever screen the menu came from, the same way Loads and Profile
+    | open them.
+    */
+    const moreItems: DrawerItem[] = [
+        {
+            id: "upcoming",
+            icon: "calendar-clock-outline",
+            label: "Upcoming loads",
+            tone: "grey",
+            onPress: () => {
+                router.push("/loads/upcoming");
+                onClose();
+            },
+        },
+        {
+            id: "past",
+            icon: "history",
+            label: "Past loads",
+            tone: "grey",
+            onPress: () => {
+                router.push("/loads/past");
+                onClose();
+            },
+        },
+        {
+            id: "settings",
+            icon: "cog-outline",
+            label: "Settings",
+            tone: "grey",
+            onPress: () => {
+                router.push("/profile/settings" as Href);
+                onClose();
+            },
+        },
+        {
+            id: "help",
+            icon: "help-circle-outline",
+            label: "Help & Support",
+            tone: "grey",
+            onPress: () => {
+                onClose();
+                // The page waits for the menu to go: opened on top of it,
+                // iOS would shut the page again as the menu closes.
+                setTimeout(
+                    () =>
+                        openExternalLink(LINKS.support, {
+                            toolbar: theme.card,
+                            controls: theme.primaryButton,
+                        }),
+                    Platform.OS === "ios" ? 400 : 200,
+                );
+            },
+        },
+    ];
+
     const bottomItems: DrawerItem[] = [
         {
             id: "logout",
@@ -146,6 +231,9 @@ export default function LoadDrawer({ visible, onClose }: LoadDrawerProps) {
         },
     ];
 
+    // Without a photo: the first letter of the driver's name, or a plain person icon.
+    const initial = user?.name?.trim().charAt(0).toUpperCase() ?? "";
+
     return (
         <Modal
             visible={visible}
@@ -153,6 +241,9 @@ export default function LoadDrawer({ visible, onClose }: LoadDrawerProps) {
             animationType="none"
             onRequestClose={onClose}
             statusBarTranslucent>
+            {/* White status-bar icons over the menu's blue top. */}
+            <StatusBar barStyle="light-content" />
+
             <TouchableWithoutFeedback onPress={onClose}>
                 <Animated.View
                     style={[
@@ -169,72 +260,113 @@ export default function LoadDrawer({ visible, onClose }: LoadDrawerProps) {
                     {
                         width: DRAWER_WIDTH,
                         backgroundColor: theme.card,
-                        paddingTop: insets.top + 16,
                         paddingBottom: insets.bottom + 16,
                         transform: [{ translateX: slideAnim }],
                     },
                 ]}>
-                <View style={styles.drawerHeader}>
+                {/* The blue top, like the band on the main screens: who is signed in. */}
+                <View
+                    style={[
+                        styles.drawerHeader,
+                        { backgroundColor: theme.headerBg, paddingTop: insets.top + 12 },
+                    ]}>
+                    <View style={styles.closeRow}>
+                        <Pressable
+                            onPress={onClose}
+                            hitSlop={10}
+                            style={({ pressed }) => [
+                                styles.closeBtn,
+                                { backgroundColor: theme.headerButton, opacity: pressed ? 0.7 : 1 },
+                            ]}>
+                            <MaterialCommunityIcons
+                                name="close"
+                                size={22}
+                                color={theme.onHeader}
+                            />
+                        </Pressable>
+                    </View>
+
                     <View
                         style={[
-                            styles.logoMark,
-                            { backgroundColor: theme.primaryButton + "20" },
+                            styles.avatar,
+                            { backgroundColor: theme.accentTint, borderColor: theme.onHeader },
                         ]}>
-                        <MaterialCommunityIcons
-                            name="truck-fast-outline"
-                            size={22}
-                            color={theme.primaryButton}
-                        />
+                        {photo && photo !== brokenPhoto ? (
+                            <Image
+                                source={{ uri: photo }}
+                                style={styles.avatarPhoto}
+                                onError={() => setBrokenPhoto(photo)}
+                                accessibilityIgnoresInvertColors
+                            />
+                        ) : initial ? (
+                            <AppText style={{ ...styles.avatarInitial, color: theme.accentText }}>
+                                {initial}
+                            </AppText>
+                        ) : (
+                            <MaterialCommunityIcons
+                                name="account"
+                                size={30}
+                                color={theme.accentText}
+                            />
+                        )}
                     </View>
-                    <View style={{ flex: 1 }}>
-                        <AppText
-                            variant="label1"
-                            style={{ color: theme.text, fontWeight: "700" }}>
-                            DollarTraq
-                        </AppText>
-                        <AppText
-                            variant="caption"
-                            style={{ color: theme.secondaryText }}>
-                            Driver App
-                        </AppText>
-                    </View>
-                    <Pressable onPress={onClose} hitSlop={10}>
-                        <MaterialCommunityIcons
-                            name="close"
-                            size={20}
-                            color={theme.secondaryText}
-                        />
-                    </Pressable>
+
+                    <AppText
+                        variant="h2"
+                        numberOfLines={2}
+                        style={{ color: theme.onHeader, marginTop: 14 }}>
+                        {user?.name || "DollarTraq"}
+                    </AppText>
+                    <AppText
+                        variant="caption"
+                        numberOfLines={1}
+                        style={{ color: theme.onHeaderMuted, marginTop: 2 }}>
+                        {user?.carrierName || "Driver"}
+                    </AppText>
                 </View>
+
+                {/*
+                | Scrolls only on a phone too short for every row; Log Out
+                | stays at the bottom either way.
+                */}
+                <ScrollView
+                    style={styles.navScroll}
+                    contentContainerStyle={styles.navTop}
+                    showsVerticalScrollIndicator={false}
+                    alwaysBounceVertical={false}>
+                    <View style={styles.navSection}>
+                        {navItems.map((item) => (
+                            <DrawerNavItem
+                                key={item.id}
+                                item={item}
+                                theme={theme}
+                                pathname={pathname}
+                            />
+                        ))}
+                    </View>
+
+                    <View style={[styles.groupDivider, { backgroundColor: theme.border }]} />
+
+                    <View style={styles.navSection}>
+                        {moreItems.map((item) => (
+                            <DrawerNavItem
+                                key={item.id}
+                                item={item}
+                                theme={theme}
+                                pathname={pathname}
+                            />
+                        ))}
+                    </View>
+                </ScrollView>
 
                 <View
                     style={[
                         styles.divider,
-                        { backgroundColor: theme.cardSecondary },
+                        { backgroundColor: theme.border },
                     ]}
                 />
 
                 <View style={styles.navSection}>
-                    {navItems.map((item) => (
-                        <DrawerNavItem
-                            key={item.id}
-                            item={item}
-                            theme={theme}
-                            pathname={pathname}
-                        />
-                    ))}
-                </View>
-
-                <View style={{ flex: 1 }} />
-
-                <View
-                    style={[
-                        styles.divider,
-                        { backgroundColor: theme.cardSecondary },
-                    ]}
-                />
-
-                <View style={[styles.navSection, { marginTop: 8 }]}>
                     {bottomItems.map((item) => (
                         <DrawerNavItem
                             key={item.id}
@@ -244,11 +376,26 @@ export default function LoadDrawer({ visible, onClose }: LoadDrawerProps) {
                         />
                     ))}
                 </View>
+
+                <View style={styles.brandLine}>
+                    <AppText
+                        variant="tiny"
+                        style={{ color: theme.secondaryText, fontFamily: Fonts.semiBold }}>
+                        DollarTraq
+                    </AppText>
+                    <AppText variant="tiny" style={{ color: theme.secondaryText }}>
+                        Driver App
+                    </AppText>
+                </View>
             </Animated.View>
         </Modal>
     );
 }
 
+/*
+| A menu row: the icon in a tinted square, then the label. The screen you are
+| on is tinted blue; the shortcuts are grey and Log Out is red.
+*/
 function DrawerNavItem({
     item,
     theme,
@@ -259,13 +406,7 @@ function DrawerNavItem({
     pathname: string;
 }) {
     const isActive = !!item.route && pathname === item.route;
-    const color = item.destructive
-        ? theme.err
-        : isActive
-        ? theme.primaryButton
-        : theme.text;
-    const iconColor = item.destructive ? theme.err : theme.primaryButton;
-    const tint = item.destructive ? DESTRUCTIVE_TINT : theme.primaryButton;
+    const color = item.destructive ? theme.dangerText : isActive ? theme.accentText : theme.text;
     const count = item.count ?? 0;
 
     return (
@@ -273,114 +414,135 @@ function DrawerNavItem({
             onPress={item.onPress}
             style={({ pressed }) => [
                 styles.navItem,
-                isActive && { backgroundColor: theme.primaryButton + "18" },
+                isActive && { backgroundColor: theme.accentTint },
                 !isActive && pressed && { backgroundColor: theme.cardSecondary },
             ]}>
-            <View
-                style={[
-                    styles.navIconWrap,
-                    { backgroundColor: tint + (isActive ? "30" : "18") },
-                ]}>
-                <MaterialCommunityIcons
-                    name={item.icon}
-                    size={19}
-                    color={iconColor}
-                />
-            </View>
+            <IconBadge
+                icon={item.icon}
+                tone={item.destructive ? "red" : item.tone ?? "brand"}
+                size="md"
+                // On the blue-tinted row the square goes white, so it still shows.
+                style={isActive ? { backgroundColor: theme.card } : undefined}
+            />
             <AppText
-                variant="body"
-                style={{ color, fontWeight: isActive ? "700" : "500" }}>
+                variant="title"
+                numberOfLines={1}
+                style={{
+                    color,
+                    flex: 1,
+                    fontSize: 16,
+                    fontFamily: isActive ? Fonts.bold : Fonts.semiBold,
+                }}>
                 {item.label}
             </AppText>
             {count > 0 && (
-                <View style={styles.countBadge}>
-                    <AppText variant="tiny" style={styles.countText}>
+                <View style={[styles.countBadge, { backgroundColor: theme.err }]}>
+                    <AppText variant="tiny" style={{ ...styles.countText, color: theme.textCommon }}>
                         {count > 99 ? "99+" : String(count)}
                     </AppText>
                 </View>
-            )}
-            {isActive && (
-                <View
-                    style={[
-                        styles.activeIndicator,
-                        count > 0 && { marginLeft: 8 },
-                        { backgroundColor: theme.primaryButton },
-                    ]}
-                />
             )}
         </Pressable>
     );
 }
 
 const styles = StyleSheet.create({
+    /* Dims the screen behind the menu; it fades in with backdropAnim. */
     backdrop: {
-        backgroundColor: "rgba(0,0,0,0)",
+        backgroundColor: "rgba(15,27,51,0.45)",
     },
+    /* A white panel with a rounded outer edge. */
     drawer: {
         position: "absolute",
         left: 0,
         top: 0,
         bottom: 0,
+        borderTopRightRadius: Radius.sheet,
+        borderBottomRightRadius: Radius.sheet,
+        overflow: "hidden",
     },
     drawerHeader: {
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 12,
         paddingHorizontal: 20,
-        marginBottom: 16,
+        paddingBottom: 22,
     },
-    logoMark: {
+    closeRow: {
+        flexDirection: "row",
+        justifyContent: "flex-end",
+    },
+    closeBtn: {
         width: 40,
         height: 40,
-        borderRadius: 12,
+        borderRadius: Radius.pill,
         justifyContent: "center",
         alignItems: "center",
     },
+    avatar: {
+        width: 64,
+        height: 64,
+        borderRadius: Radius.pill,
+        borderWidth: 3,
+        justifyContent: "center",
+        alignItems: "center",
+    },
+    /* The photo fills the circle inside its 3-point white ring: 64 less 3 a side. */
+    avatarPhoto: {
+        width: 58,
+        height: 58,
+        borderRadius: 29,
+    },
+    avatarInitial: {
+        fontFamily: Fonts.bold,
+        fontSize: 26,
+        lineHeight: 32,
+    },
     divider: {
-        height: 1,
+        height: StyleSheet.hairlineWidth,
         marginHorizontal: 20,
         marginBottom: 8,
     },
+    /* Between the main screens and the shortcuts. */
+    groupDivider: {
+        height: StyleSheet.hairlineWidth,
+        marginHorizontal: 20,
+        marginVertical: 8,
+    },
+    navScroll: {
+        flex: 1,
+    },
     navSection: {
-        paddingHorizontal: 12,
+        paddingHorizontal: 10,
         gap: 2,
+    },
+    navTop: {
+        paddingTop: 12,
+        paddingBottom: 8,
     },
     navItem: {
         flexDirection: "row",
         alignItems: "center",
         gap: 14,
-        paddingHorizontal: 12,
-        paddingVertical: 13,
-        borderRadius: 12,
-    },
-    navIconWrap: {
-        width: 36,
-        height: 36,
-        borderRadius: 10,
-        justifyContent: "center",
-        alignItems: "center",
-    },
-    activeIndicator: {
-        marginLeft: "auto",
-        width: 4,
-        height: 20,
-        borderRadius: 2,
+        paddingHorizontal: 10,
+        height: 50,
+        borderRadius: Radius.md,
     },
     countBadge: {
-        marginLeft: "auto",
-        minWidth: 22,
-        height: 22,
-        paddingHorizontal: 6,
-        borderRadius: 11,
-        backgroundColor: DESTRUCTIVE_TINT,
+        minWidth: 24,
+        height: 24,
+        paddingHorizontal: 7,
+        borderRadius: Radius.pill,
         justifyContent: "center",
         alignItems: "center",
     },
     countText: {
-        color: "#FFFFFF",
         fontFamily: Fonts.bold,
-        fontSize: 11,
-        lineHeight: 14,
+        fontSize: 12,
+        lineHeight: 15,
         includeFontPadding: false,
+    },
+    brandLine: {
+        flexDirection: "row",
+        gap: 4,
+        paddingHorizontal: 20,
+        paddingTop: 12,
     },
 });

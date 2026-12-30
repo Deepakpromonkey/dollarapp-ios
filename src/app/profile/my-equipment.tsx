@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from "react";
+import { useCallback, useState } from "react";
 import {
   View,
   StyleSheet,
@@ -11,21 +11,22 @@ import {
   RefreshControl,
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
-import { router } from "expo-router";
 import MaterialCommunityIcons from "@expo/vector-icons/build/MaterialCommunityIcons";
 
 import AppHeader from "@/components/AppHeader";
-import PageHeader from "@/components/PageHeader";
 import AppText from "@/components/AppText";
+import NavHeader from "@/components/NavHeader";
 import RetryNotice from "@/components/loads/RetryNotice";
+import Card from "@/components/ui/Card";
+import Chip from "@/components/ui/Chip";
+import IconBadge, { type Tone as ChipTone } from "@/components/ui/IconBadge";
+import { Fonts } from "@/constants/fonts";
+import { Radius } from "@/constants/theme";
 import { useAppTheme } from "@/hooks/useAppTheme";
 import { useCompleteProfile } from "@/hooks/useCompleteProfile";
 import { useRefreshOnFocusAndForeground } from "@/hooks/useRefreshOnFocusAndForeground";
 import { VerifiedEquipment } from "@/lib/api";
 import { cleanOcrText, extractVin, unitMatch } from "@/utils/ocr";
-
-const GREEN = "#16A34A";
-const GREY = "#6B7280";
 
 const MONO = Platform.select({ ios: "Menlo", default: "monospace" });
 
@@ -42,7 +43,7 @@ interface RowStatus {
 
 interface PhotoRow {
   title: string;
-  icon: React.ComponentProps<typeof MaterialCommunityIcons>["name"];
+  icon: keyof typeof MaterialCommunityIcons.glyphMap;
   imageUrl: string | null;
   text: string | null;
   status: RowStatus | null;
@@ -56,12 +57,12 @@ interface PhotoRow {
 | now says only what the app can tell from the text read off them.
 */
 function equipmentCheck(item: VerifiedEquipment, vinFound: boolean): { label: string; tone: Tone } {
-  if (vinFound) return { label: "VIN READ", tone: "good" };
+  if (vinFound) return { label: "VIN read", tone: "good" };
 
   const anyText = [item.vin_text, item.tractor_text, item.trailer_text].some((t) => !!t?.trim());
   return anyText
-    ? { label: "CHECK PHOTOS", tone: "warn" }
-    : { label: "PHOTOS ONLY", tone: "muted" };
+    ? { label: "Check photos", tone: "warn" }
+    : { label: "Photos only", tone: "muted" };
 }
 
 /*
@@ -104,12 +105,15 @@ export default function MyEquipmentScreen() {
     }
   }, [refetch]);
 
-  const isDark = theme.background === "#0D0F14";
-  const borderColor = isDark ? "#2A2F38" : "#E5E7EB";
-  const amber = isDark ? "#F59E0B" : "#B45309";
+  const borderColor = theme.border;
+  const amber = theme.warningText;
 
   const toneColor = (tone: Tone) =>
-    tone === "good" ? GREEN : tone === "warn" ? amber : tone === "muted" ? GREY : theme.text;
+    tone === "good" ? theme.successText : tone === "warn" ? amber : tone === "muted" ? theme.secondaryText : theme.text;
+
+  // The card's chip for each tone: green, amber, or a plain grey.
+  const chipTone = (tone: Tone): ChipTone =>
+    tone === "good" ? "green" : tone === "warn" ? "amber" : "grey";
 
   const renderCard = (item: VerifiedEquipment) => {
     const vin = extractVin(item.vin_text);
@@ -145,29 +149,27 @@ export default function MyEquipmentScreen() {
       },
     ];
 
+    // "10/13/2026 · 04:52 PM": the date in the line, the time on its own at the right.
+    const [submittedDate, submittedTime] = submitted.split(" · ");
+
     return (
-      <View
-        key={item.id}
-        style={[styles.card, { backgroundColor: theme.card, borderColor }]}
-      >
-        <View style={[styles.cardHeader, { borderBottomColor: borderColor }]}>
+      <Card key={item.id} padding={0}>
+        {/* A card per load: its name and chip, then its photos as rows. */}
+        <View style={styles.cardHeader}>
+          <IconBadge icon="truck-check-outline" tone="brand" size="md" />
           <AppText
-            style={{ fontWeight: "700", color: theme.text, flex: 1, marginRight: 8 }}
+            variant="title"
+            style={{ color: theme.text, flex: 1, fontFamily: Fonts.bold }}
             numberOfLines={1}
           >
             Load {loadName}
           </AppText>
-          <View style={[styles.badge, { backgroundColor: toneColor(check.tone) + "18" }]}>
-            <AppText
-              variant="caption"
-              style={{ color: toneColor(check.tone), fontWeight: "600" }}
-            >
-              {check.label}
-            </AppText>
-          </View>
+          <Chip label={check.label} tone={chipTone(check.tone)} />
         </View>
 
-        {rows.map((row) => (
+        <View style={[styles.hairline, { backgroundColor: borderColor }]} />
+
+        {rows.map((row, index) => (
           <EquipmentRow
             key={row.title}
             title={row.title}
@@ -177,28 +179,36 @@ export default function MyEquipmentScreen() {
             status={row.status}
             statusColor={toneColor(row.status?.tone ?? "plain")}
             borderColor={borderColor}
+            divider={index < rows.length - 1}
             onOpenImage={(url) => setViewer({ url, title: `${row.title} · Load ${loadName}` })}
           />
         ))}
 
         {submitted ? (
-          <View style={styles.cardFooter}>
-            <AppText variant="caption" style={{ color: theme.secondaryText }}>
-              Submitted {submitted}
+          <View style={[styles.cardFooter, { borderTopColor: borderColor }]}>
+            <MaterialCommunityIcons name="clock-outline" size={15} color={theme.secondaryText} />
+            <AppText variant="caption" style={{ color: theme.secondaryText, flex: 1 }}>
+              Submitted {submittedDate}
             </AppText>
+            {submittedTime ? (
+              <AppText variant="caption" style={{ color: theme.secondaryText }}>
+                {submittedTime}
+              </AppText>
+            ) : null}
           </View>
         ) : null}
-      </View>
+      </Card>
     );
   };
 
   return (
     <SafeAreaView
       edges={["top"]}
-      style={[styles.screen, { backgroundColor: theme.card }]}
+      style={[styles.screen, { backgroundColor: theme.background }]}
     >
       <View style={[styles.inner, { backgroundColor: theme.background }]}>
-        <AppHeader appName="My Equipment" />
+        {/* Back, the page's name, then the bell and the menu as on the tabs. */}
+        <NavHeader title="Equipment History" right={<AppHeader appName="" compact />} />
 
         <ScrollView
           contentContainerStyle={styles.content}
@@ -211,21 +221,9 @@ export default function MyEquipmentScreen() {
             />
           }
         >
-
-          <View style={{ flexDirection: "row", marginBottom: -4 }}>
-              <MaterialCommunityIcons
-                  name="arrow-left"
-                  size={24}
-                  color={theme.text}
-                  onPress={() => router.back()}
-                  style={{ padding: 4 }}
-              />
-          </View>
-
-          <PageHeader
-            title="Equipment History"
-            subtitle="Photos you took to verify your loads"
-          />
+          <AppText variant="body" style={{ color: theme.secondaryText, marginBottom: 4 }}>
+            Photos you took to verify your loads
+          </AppText>
 
           {isLoading && equipmentHistory.length === 0 ? (
             <View style={styles.centerContainer}>
@@ -239,21 +237,12 @@ export default function MyEquipmentScreen() {
               busy={pulling}
             />
           ) : equipmentHistory.length === 0 ? (
-            <View
-              style={[
-                styles.centerContainer,
-                { backgroundColor: theme.card, borderRadius: 16 },
-              ]}
-            >
-              <MaterialCommunityIcons
-                name="truck-outline"
-                size={32}
-                color={theme.secondaryText}
-              />
-              <AppText style={{ color: theme.secondaryText, marginTop: 12, textAlign: "center" }}>
+            <Card style={styles.emptyCard}>
+              <IconBadge icon="truck-outline" tone="brand" size="lg" />
+              <AppText variant="label1" style={{ color: theme.secondaryText, textAlign: "center" }}>
                 No equipment photos yet.
               </AppText>
-            </View>
+            </Card>
           ) : (
             <>
               {error ? (
@@ -264,10 +253,9 @@ export default function MyEquipmentScreen() {
                   busy={pulling}
                 />
               ) : null}
-              {equipmentHistory.map(renderCard)}
+              <View style={styles.cards}>{equipmentHistory.map(renderCard)}</View>
             </>
           )}
-          <View style={styles.bottomPad} />
         </ScrollView>
       </View>
 
@@ -291,9 +279,17 @@ export default function MyEquipmentScreen() {
             />
           ) : null}
           <View style={[styles.viewerBar, { top: insets.top + 12 }]}>
-            <AppText style={styles.viewerTitle} numberOfLines={1}>
-              {viewer?.title ?? ""}
-            </AppText>
+            {/* "VIN plate · Load 123" shown as the photo's name over the load's. */}
+            <View style={styles.viewerTitles}>
+              <AppText variant="label" style={styles.viewerTitle} numberOfLines={1}>
+                {(viewer?.title ?? "").split(" · ")[0]}
+              </AppText>
+              {(viewer?.title ?? "").split(" · ")[1] ? (
+                <AppText variant="caption" style={styles.viewerSubtitle} numberOfLines={1}>
+                  {(viewer?.title ?? "").split(" · ")[1]}
+                </AppText>
+              ) : null}
+            </View>
             <Pressable
               onPress={() => setViewer(null)}
               hitSlop={12}
@@ -312,12 +308,14 @@ export default function MyEquipmentScreen() {
 
 interface EquipmentRowProps {
   title: string;
-  icon: React.ComponentProps<typeof MaterialCommunityIcons>["name"];
+  icon: keyof typeof MaterialCommunityIcons.glyphMap;
   imageUrl: string | null;
   rawText: string | null;
   status: RowStatus | null;
   statusColor: string;
   borderColor: string;
+  /** A hairline under the row, starting after the icon. Off on the card's last row. */
+  divider?: boolean;
   onOpenImage: (url: string) => void;
 }
 
@@ -335,6 +333,7 @@ function EquipmentRow({
   status,
   statusColor,
   borderColor,
+  divider = false,
   onOpenImage,
 }: EquipmentRowProps) {
   const theme = useAppTheme();
@@ -344,98 +343,103 @@ function EquipmentRow({
   const lines = rawText?.trim() ?? "";
 
   return (
-    <View style={[styles.row, { borderBottomColor: borderColor }]}>
-      <View style={[styles.iconBox, { backgroundColor: theme.background }]}>
-        <MaterialCommunityIcons name={icon} size={20} color={theme.primaryButton} />
-      </View>
+    <>
+    <View style={styles.row}>
+      <IconBadge icon={icon} tone="brand" size="sm" style={styles.rowIcon} />
 
-      <View style={styles.rowText}>
-        <AppText variant="caption" style={{ color: theme.secondaryText }}>
-          {title}
-        </AppText>
-
-        {status ? (
-          <View style={styles.statusLine}>
-            <AppText
-              variant="label"
-              numberOfLines={1}
-              style={[
-                { color: statusColor, flexShrink: 1 },
-                status.mono ? { fontFamily: MONO, letterSpacing: 0.5 } : {},
-              ]}
-            >
-              {status.text}
-            </AppText>
-            {status.confirmed ? (
-              <MaterialCommunityIcons
-                name="check-decagram"
-                size={14}
-                color={GREEN}
-                accessibilityLabel="Check digit matches"
-              />
-            ) : null}
-          </View>
-        ) : null}
-
-        {summary ? (
-          <Pressable
-            onPress={() => setExpanded((open) => !open)}
-            hitSlop={6}
-            accessibilityRole="button"
-            accessibilityLabel={expanded ? "Hide scanned text" : "Show all scanned text"}
-            style={styles.scanned}
-          >
-            <View style={styles.scannedLabel}>
-              <AppText variant="tiny" style={{ color: theme.secondaryText }}>
-                Scanned text
-              </AppText>
-              <MaterialCommunityIcons
-                name={expanded ? "chevron-up" : "chevron-down"}
-                size={14}
-                color={theme.secondaryText}
-              />
-            </View>
-            {expanded ? (
-              <View style={[styles.rawBox, { backgroundColor: theme.cardSecondary }]}>
-                <AppText
-                  variant="tiny"
-                  style={{ color: theme.text, fontFamily: MONO, lineHeight: 15 }}
-                >
-                  {lines}
-                </AppText>
-              </View>
-            ) : (
-              <AppText
-                variant="caption"
-                numberOfLines={2}
-                ellipsizeMode="tail"
-                style={{ color: theme.text }}
-              >
-                {summary}
-              </AppText>
-            )}
-          </Pressable>
-        ) : (
-          <AppText variant="caption" style={{ color: theme.secondaryText, marginTop: 4 }}>
-            No text read from photo
+      <View style={styles.rowBody}>
+        <View style={styles.rowText}>
+          <AppText variant="tiny" style={{ color: theme.secondaryText }}>
+            {title}
           </AppText>
-        )}
-      </View>
 
-      {imageUrl ? (
-        <Pressable
-          onPress={() => onOpenImage(imageUrl)}
-          hitSlop={6}
-          accessibilityRole="imagebutton"
-          accessibilityLabel={`Open ${title} photo`}
-        >
-          <Image
-            source={{ uri: imageUrl }}
-            style={[styles.thumbnail, { borderColor }]}
-          />
-        </Pressable>
-      ) : null}
+          {status ? (
+            <View style={styles.statusLine}>
+              <AppText
+                variant="label"
+                numberOfLines={1}
+                style={[
+                  { color: statusColor, flexShrink: 1 },
+                  status.mono ? { fontFamily: MONO, letterSpacing: 0.5 } : {},
+                ]}
+              >
+                {status.text}
+              </AppText>
+              {status.confirmed ? (
+                <MaterialCommunityIcons
+                  name="check-decagram"
+                  size={15}
+                  color={theme.success}
+                  accessibilityLabel="Check digit matches"
+                />
+              ) : null}
+            </View>
+          ) : null}
+
+          {summary ? (
+            <Pressable
+              onPress={() => setExpanded((open) => !open)}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityLabel={expanded ? "Hide scanned text" : "Show all scanned text"}
+              style={styles.scanned}
+            >
+              <View style={styles.scannedLabel}>
+                <AppText variant="tiny" style={{ color: theme.accentText, fontFamily: Fonts.semiBold }}>
+                  Scanned text
+                </AppText>
+                <MaterialCommunityIcons
+                  name={expanded ? "chevron-up" : "chevron-down"}
+                  size={16}
+                  color={theme.accentText}
+                />
+              </View>
+              {expanded ? (
+                <View style={[styles.rawBox, { backgroundColor: theme.cardSecondary }]}>
+                  <AppText
+                    variant="tiny"
+                    style={{ color: theme.text, fontFamily: MONO, lineHeight: 15 }}
+                  >
+                    {lines}
+                  </AppText>
+                </View>
+              ) : (
+                <AppText
+                  variant="caption"
+                  numberOfLines={2}
+                  ellipsizeMode="tail"
+                  style={{ color: theme.text }}
+                >
+                  {summary}
+                </AppText>
+              )}
+            </Pressable>
+          ) : (
+            <AppText variant="caption" style={{ color: theme.secondaryText, marginTop: 4 }}>
+              No text read from photo
+            </AppText>
+          )}
+        </View>
+
+        {imageUrl ? (
+          <Pressable
+            onPress={() => onOpenImage(imageUrl)}
+            hitSlop={6}
+            accessibilityRole="imagebutton"
+            accessibilityLabel={`Open ${title} photo`}
+          >
+            <Image
+              source={{ uri: imageUrl }}
+              style={[styles.thumbnail, { backgroundColor: theme.cardSecondary }]}
+            />
+          </Pressable>
+        ) : null}
+      </View>
     </View>
+
+    {/* The hairline starts after the icon, like the other lists. */}
+    {divider ? <View style={[styles.rowDivider, { backgroundColor: borderColor }]} /> : null}
+    </>
   );
 }
 
@@ -443,10 +447,10 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   inner: { flex: 1 },
   content: {
-    paddingHorizontal: 20,
-    paddingBottom: 40,
-    paddingTop: 10,
-    gap: 16,
+    paddingHorizontal: 16,
+    paddingBottom: 32,
+    paddingTop: 4,
+    gap: 12,
   },
   centerContainer: {
     padding: 40,
@@ -454,21 +458,44 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     marginTop: 20,
   },
-  card: { borderRadius: 16, borderWidth: 1, overflow: "hidden" },
+  emptyCard: {
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 12,
+    paddingVertical: 32,
+    marginTop: 4,
+  },
+  /* One card per load. */
+  cards: { gap: 16 },
   cardHeader: {
     flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "center",
+    gap: 12,
     padding: 16,
-    borderBottomWidth: 1,
   },
-  badge: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
+  hairline: {
+    height: StyleSheet.hairlineWidth,
+  },
   row: {
     flexDirection: "row",
     alignItems: "flex-start",
     gap: 12,
-    padding: 16,
-    borderBottomWidth: 1,
+    paddingHorizontal: 16,
+  },
+  rowIcon: {
+    marginTop: 14,
+  },
+  rowBody: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 12,
+    paddingVertical: 14,
+  },
+  /* Card edge (16) + icon square (32) + gap (12). */
+  rowDivider: {
+    height: StyleSheet.hairlineWidth,
+    marginLeft: 60,
   },
   rowText: { flex: 1, minWidth: 0 },
   statusLine: {
@@ -477,38 +504,33 @@ const styles = StyleSheet.create({
     gap: 4,
     marginTop: 2,
   },
-  scanned: { marginTop: 6 },
+  scanned: { marginTop: 8 },
   scannedLabel: {
     flexDirection: "row",
     alignItems: "center",
     gap: 2,
-    marginBottom: 2,
+    marginBottom: 4,
   },
+  /* The scanned lines in a grey panel. */
   rawBox: {
-    borderRadius: 8,
-    padding: 8,
+    borderRadius: Radius.sm,
+    padding: 12,
     marginTop: 2,
   },
-  iconBox: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  /* The photo as a rounded grey square until it loads. */
   thumbnail: {
-    width: 48,
-    height: 48,
-    borderRadius: 8,
-    borderWidth: 1,
-    backgroundColor: "#E5E7EB",
+    width: 60,
+    height: 60,
+    borderRadius: Radius.sm,
   },
   cardFooter: {
-    padding: 12,
+    flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "transparent",
+    gap: 6,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
-  bottomPad: { height: 40 },
   viewer: {
     flex: 1,
     backgroundColor: "rgba(0, 0, 0, 0.95)",
@@ -527,15 +549,21 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 12,
   },
-  viewerTitle: {
+  viewerTitles: {
     flex: 1,
+  },
+  /* White over the photo, in both themes. */
+  viewerTitle: {
     color: "#FFFFFF",
   },
+  viewerSubtitle: {
+    color: "rgba(255,255,255,0.7)",
+  },
   viewerClose: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: "rgba(255,255,255,0.12)",
+    width: 44,
+    height: 44,
+    borderRadius: Radius.pill,
+    backgroundColor: "rgba(255,255,255,0.14)",
     alignItems: "center",
     justifyContent: "center",
   },

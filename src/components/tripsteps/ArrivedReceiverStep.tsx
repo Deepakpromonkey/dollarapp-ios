@@ -1,9 +1,14 @@
+import AppButton from '@/components/AppButton';
 import AppText from '@/components/AppText';
+import Card from '@/components/ui/Card';
+import IconBadge from '@/components/ui/IconBadge';
+import { Fonts } from '@/constants/fonts';
 import { useAppTheme } from '@/hooks/useAppTheme';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { api } from '@/lib/api';
 import * as ExpoLocation from 'expo-location';
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 
 interface ArrivedReceiverStepProps {
   onArrive: () => void;
@@ -58,71 +63,83 @@ export default function ArrivedReceiverStep({
   };
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.card }]}>
+    <Card style={styles.card}>
       <View style={styles.header}>
-        <AppText variant="label" style={styles.title}>
-          Arrived at Receiver
-        </AppText>
-        <AppText variant="caption" color="secondaryText">
-          {canArrive
-            ? 'You are within 500m radius'
-            : `${Math.round(distanceToDestination)}m away — move closer to enable`}
-        </AppText>
+        <IconBadge icon="map-marker-radius-outline" tone="brand" />
+        <View style={styles.headerText}>
+          <AppText variant="h3" style={{ color: theme.text }}>
+            Arrived at receiver
+          </AppText>
+          {/* How far off the driver is: green once close enough. */}
+          <View style={styles.infoLine}>
+            <MaterialCommunityIcons
+              name={canArrive ? 'check-circle' : 'map-marker-distance'}
+              size={16}
+              color={canArrive ? theme.successText : theme.secondaryText}
+              style={styles.infoIcon}
+            />
+            <AppText
+              variant="caption"
+              style={{
+                flex: 1,
+                color: canArrive ? theme.successText : theme.secondaryText,
+                fontFamily: canArrive ? Fonts.semiBold : Fonts.regular,
+              }}>
+              {canArrive
+                ? 'You are within 500m radius'
+                : `${Math.round(distanceToDestination)}m away — move closer to enable`}
+            </AppText>
+          </View>
+        </View>
       </View>
 
-      <Pressable
+      <AppButton
+        title={submitting ? 'Marking arrival...' : 'Arrived at receiver'}
+        icon="map-marker-check-outline"
         onPress={handleArrive}
         disabled={!canArrive || submitting}
-        style={({ pressed }) => [
-          styles.button,
-          {
-            backgroundColor:
-              !canArrive || submitting
-                ? theme.cardSecondary
-                : theme.primaryButton,
-            opacity: pressed ? 0.85 : 1,
-          },
-        ]}>
-        <AppText
-          variant="label1"
-          style={{
-            color: !canArrive || submitting ? theme.secondaryText : '#fff',
-            fontWeight: '600',
-            textAlign: 'center',
-          }}>
-          {submitting ? 'Marking Arrival...' : 'Arrived at Receiver'}
-        </AppText>
-      </Pressable>
+        style={styles.mainAction}
+      />
 
       {!canArrive && (
-        <AppText variant="tiny" color="secondaryText" style={styles.hint}>
+        <AppText variant="caption" color="secondaryText" style={styles.hint}>
           Get within 500m of destination to activate this step
         </AppText>
       )}
-    </View>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    padding: 16,
-    borderRadius: 12,
-    gap: 12,
+  // Same white card as the stop cards on My Trip.
+  card: {
+    marginHorizontal: 16,
+    marginTop: 12,
   },
   header: {
-    gap: 4,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
   },
-  title: {
-    fontWeight: '600',
+  headerText: {
+    flex: 1,
+    minWidth: 0,
+    gap: 6,
   },
-  button: {
-    borderRadius: 12,
-    paddingVertical: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
+  infoLine: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 6,
+  },
+  infoIcon: {
+    marginTop: 2,
+  },
+  // The step's one big blue button.
+  mainAction: {
+    marginTop: 16,
   },
   hint: {
     textAlign: 'center',
-    marginTop: -4,
+    marginTop: 12,
   },
 });

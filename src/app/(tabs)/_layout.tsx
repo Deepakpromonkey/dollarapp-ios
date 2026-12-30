@@ -1,54 +1,59 @@
-import AppText from "@/components/AppText";
+import { Fonts } from "@/constants/fonts";
+import { FooterShadow, Radius } from "@/constants/theme";
 import { useThemeContext } from "@/context/ThemeContext";
 import { useAppTheme } from "@/hooks/useAppTheme";
 import { Ionicons } from "@expo/vector-icons";
-import { BlurView } from "expo-blur";
 import { Tabs } from "expo-router";
-import {
-    Dimensions,
-    Platform,
-    Pressable,
-    StyleSheet,
-    View,
-} from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-const { width } = Dimensions.get("window");
-const TAB_BAR_HEIGHT = 60;
-const TAB_BAR_WIDTH = width * 0.22;
+import { Pressable, StyleSheet, View, type ColorValue } from "react-native";
 
-export default function TabLayout() {
-    const { isDark } = useThemeContext();
+type IconName = keyof typeof Ionicons.glyphMap;
+
+/** The tab's icon; when selected it sits in a light blue pill. */
+function TabIcon({
+    on,
+    off,
+    size = 23,
+    color,
+    focused,
+}: {
+    on: IconName;
+    off: IconName;
+    size?: number;
+    color: ColorValue;
+    focused: boolean;
+}) {
     const theme = useAppTheme();
-    const insets = useSafeAreaInsets();
+
+    return (
+        <View style={[styles.iconPill, focused && { backgroundColor: theme.accentTint }]}>
+            <Ionicons name={focused ? on : off} size={size} color={color} />
+        </View>
+    );
+}
+
+/*
+| A white bottom bar with a soft shadow above it. The selected tab is brand
+| blue, its icon sitting in a light blue pill; the others are grey.
+*/
+export default function TabLayout() {
+    const theme = useAppTheme();
+    const { isDark } = useThemeContext();
 
     return (
         <Tabs
             screenOptions={{
                 headerShown: false,
-                tabBarShowLabel: false,
+                tabBarShowLabel: true,
                 tabBarActiveTintColor: theme.primaryButton,
-                tabBarInactiveTintColor: theme.secondaryText,
-
-                tabBarItemStyle: {
-                    height: TAB_BAR_HEIGHT,
-                    justifyContent: "center",
-                    alignItems: "center",
-                },
-
+                tabBarInactiveTintColor: theme.tabInactive,
+                tabBarLabelStyle: styles.label,
                 tabBarStyle: {
-                    position: "absolute",
-                    bottom: insets.bottom > 0 ? insets.bottom : 12,
-                    left: 16,
-                    right: 16,
-                    height: TAB_BAR_HEIGHT,
-                    backgroundColor: "transparent",
-                    borderTopWidth: 0,
-                    borderWidth: 0,
-                    elevation: 0,
-                    shadowOpacity: 0,
+                    backgroundColor: theme.card,
+                    borderTopColor: isDark ? theme.border : "transparent",
+                    borderTopWidth: isDark ? StyleSheet.hairlineWidth : 0,
+                    ...(isDark ? { elevation: 0, shadowOpacity: 0 } : FooterShadow),
                 },
-
-                tabBarBackground: () => <GlassBackground isDark={isDark} />,
+                tabBarItemStyle: styles.item,
 
                 tabBarButton: ({
                     children,
@@ -62,14 +67,7 @@ export default function TabLayout() {
                         onLongPress={onLongPress}
                         accessibilityState={accessibilityState}
                         android_ripple={null}
-                        style={[
-                            style as any,
-                            {
-                                flex: 1,
-                                justifyContent: "center",
-                                alignItems: "center",
-                            },
-                        ]}>
+                        style={style as any}>
                         {children}
                     </Pressable>
                 ),
@@ -79,19 +77,7 @@ export default function TabLayout() {
                 options={{
                     title: "My Trip",
                     tabBarIcon: ({ color, focused }) => (
-                        <GlassTabItem
-                            focused={focused}
-                            isDark={isDark}
-                            icon={
-                                <Ionicons
-                                    name={focused ? "map" : "map-outline"}
-                                    size={20}
-                                    color={color}
-                                />
-                            }
-                            label="My Trip"
-                            color={color}
-                        />
+                        <TabIcon on="navigate" off="navigate-outline" color={color} focused={focused} />
                     ),
                 }}
             />
@@ -101,42 +87,17 @@ export default function TabLayout() {
                 options={{
                     title: "Loads",
                     tabBarIcon: ({ color, focused }) => (
-                        <GlassTabItem
-                            focused={focused}
-                            isDark={isDark}
-                            icon={
-                                <Ionicons
-                                    name={focused ? "layers" : "layers-outline"}
-                                    size={20}
-                                    color={color}
-                                />
-                            }
-                            label="Loads"
-                            color={color}
-                        />
+                        <TabIcon on="cube" off="cube-outline" color={color} focused={focused} />
                     ),
                 }}
             />
-
 
             <Tabs.Screen
                 name="profile"
                 options={{
                     title: "Profile",
                     tabBarIcon: ({ color, focused }) => (
-                        <GlassTabItem
-                            focused={focused}
-                            isDark={isDark}
-                            icon={
-                                <Ionicons
-                                    name={focused ? "person" : "person-outline"}
-                                    size={20}
-                                    color={color}
-                                />
-                            }
-                            label="Profile"
-                            color={color}
-                        />
+                        <TabIcon on="person" off="person-outline" size={22} color={color} focused={focused} />
                     ),
                 }}
             />
@@ -144,102 +105,20 @@ export default function TabLayout() {
     );
 }
 
-function GlassBackground({ isDark }: { isDark: boolean }) {
-    const theme = useAppTheme();
-    return (
-        <View style={styles.glassWrapper}>
-            <BlurView
-                intensity={Platform.OS === "ios" ? 80 : 100}
-                tint={isDark ? "dark" : "light"}
-                style={StyleSheet.absoluteFill}
-            />
-            <View
-                style={[
-                    StyleSheet.absoluteFill,
-                    {
-                        backgroundColor: theme.card,
-                        borderRadius: 30,
-                        borderWidth: 1,
-                        borderColor: theme.cardSecondary,
-                    },
-                ]}
-            />
-        </View>
-    );
-}
-
-function GlassTabItem({
-    focused,
-    isDark,
-    icon,
-    label,
-    color,
-}: {
-    focused: boolean;
-    isDark: boolean;
-    icon: React.ReactNode;
-    label: string;
-    color: string | import("react-native").ColorValue;
-}) {
-    const theme = useAppTheme();
-    const content = (
-        <>
-            {icon}
-            <AppText
-                variant={focused ? "tiny" : "tiny"}
-                style={{ color: color as string, marginTop: 2 }}>
-                {label}
-            </AppText>
-        </>
-    );
-
-    if (!focused) {
-        return <View style={styles.inactiveTab}>{content}</View>;
-    }
-
-    return (
-        <BlurView
-            intensity={40}
-            tint={isDark ? "dark" : "light"}
-            style={[
-                styles.activeTab,
-                {
-                    backgroundColor: theme.background,
-                    borderColor: theme.background,
-                },
-            ]}>
-            {content}
-        </BlurView>
-    );
-}
-
 const styles = StyleSheet.create({
-    glassWrapper: {
-        flex: 1,
-        borderRadius: 30,
-        overflow: "hidden",
+    label: {
+        fontFamily: Fonts.semiBold,
+        fontSize: 11.5,
+        marginTop: 3,
     },
-
-    inactiveTab: {
-        width: TAB_BAR_WIDTH,
-        height: 52,
+    item: {
+        paddingTop: 6,
+    },
+    iconPill: {
+        width: 56,
+        height: 30,
+        borderRadius: Radius.pill,
         alignItems: "center",
         justifyContent: "center",
-    },
-
-    activeTab: {
-        width: TAB_BAR_WIDTH,
-        height: 52,
-        borderRadius: 26,
-        borderWidth: 1,
-        alignItems: "center",
-        justifyContent: "center",
-        overflow: "hidden",
-
-        shadowColor: "#acd1f4ff",
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.2,
-        shadowRadius: 8,
-        elevation: 3,
     },
 });

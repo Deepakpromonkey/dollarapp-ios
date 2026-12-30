@@ -1,5 +1,9 @@
 import AppText from "@/components/AppText";
 import NavHeader from "@/components/NavHeader";
+import Card from "@/components/ui/Card";
+import IconBadge from "@/components/ui/IconBadge";
+import { Fonts } from "@/constants/fonts";
+import { Radius } from "@/constants/theme";
 import { useThemeContext } from "@/context/ThemeContext";
 import { useAppTheme } from "@/hooks/useAppTheme";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
@@ -23,52 +27,38 @@ export default function SettingsScreen() {
 
                     {/* Appearance */}
                     <AppText
-                        variant="caption"
-                        style={{
-                            color: theme.secondaryText,
-                            marginLeft: 4,
-                            marginBottom: 4,
-                        }}>
-                        APPEARANCE
+                        variant="h3"
+                        style={{ ...styles.sectionTitle, color: theme.text }}>
+                        Appearance
                     </AppText>
 
-                    <View
-                        style={[
-                            styles.card,
-                            { backgroundColor: theme.card },
-                        ]}>
+                    <Card>
                         <View style={styles.cardHeader}>
-                            <View
-                                style={[
-                                    styles.iconCircle,
-                                    { backgroundColor: theme.cardSecondary },
-                                ]}>
-                                <MaterialCommunityIcons
-                                    name={
-                                        colorMode === "system"
-                                            ? "theme-light-dark"
-                                            : isDark
-                                            ? "weather-night"
-                                            : "white-balance-sunny"
-                                    }
-                                    size={20}
-                                    color={theme.primaryButton}
-                                />
-                            </View>
+                            <IconBadge
+                                icon={
+                                    colorMode === "system"
+                                        ? "theme-light-dark"
+                                        : isDark
+                                        ? "weather-night"
+                                        : "white-balance-sunny"
+                                }
+                                tone="brand"
+                                size="md"
+                            />
                             <View style={{ flex: 1 }}>
                                 <AppText
-                                    variant="label1"
+                                    variant="label"
                                     style={{
                                         color: theme.text,
-                                        fontWeight: "600",
+                                        fontSize: 16,
                                     }}>
                                     Theme
                                 </AppText>
                                 <AppText
-                                    variant="tiny"
+                                    variant="caption"
                                     style={{
                                         color: theme.secondaryText,
-                                        marginTop: 1,
+                                        marginTop: 2,
                                     }}>
                                     {colorMode === "system"
                                         ? "Following system"
@@ -79,7 +69,7 @@ export default function SettingsScreen() {
                             </View>
                         </View>
 
-                        {/* 3-way segment */}
+                        {/* 3-way segment: a grey track, the picked option filled brand blue. */}
                         <View
                             style={[
                                 styles.segmentContainer,
@@ -111,39 +101,34 @@ export default function SettingsScreen() {
                                         onPress={() =>
                                             setColorMode(option.key)
                                         }
-                                        style={[
+                                        accessibilityRole="button"
+                                        accessibilityState={{ selected: isActive }}
+                                        style={({ pressed }) => [
                                             styles.segmentOption,
                                             isActive && {
-                                                backgroundColor: theme.card,
-                                                shadowColor: "#000",
-                                                shadowOffset: {
-                                                    width: 0,
-                                                    height: 1,
-                                                },
-                                                shadowOpacity: 0.1,
-                                                shadowRadius: 3,
-                                                elevation: 2,
+                                                backgroundColor: theme.primaryButton,
                                             },
+                                            !isActive && pressed && { opacity: 0.7 },
                                         ]}>
                                         <MaterialCommunityIcons
                                             name={option.icon}
-                                            size={16}
+                                            size={18}
                                             color={
                                                 isActive
-                                                    ? theme.primaryButton
+                                                    ? theme.onPrimary
                                                     : theme.secondaryText
                                             }
                                         />
                                         <AppText
-                                            variant="tiny"
+                                            variant="label"
                                             style={{
                                                 color: isActive
-                                                    ? theme.primaryButton
+                                                    ? theme.onPrimary
                                                     : theme.secondaryText,
-                                                fontWeight: isActive
-                                                    ? "700"
-                                                    : "400",
-                                                marginTop: 2,
+                                                fontFamily: isActive
+                                                    ? Fonts.bold
+                                                    : Fonts.medium,
+                                                fontSize: 14,
                                             }}>
                                             {option.label}
                                         </AppText>
@@ -151,7 +136,7 @@ export default function SettingsScreen() {
                                 );
                             })}
                         </View>
-                    </View>
+                    </Card>
 
                 </ScrollView>
             </View>
@@ -163,40 +148,35 @@ const styles = StyleSheet.create({
     screen: { flex: 1 },
     inner: { flex: 1 },
     content: {
-        paddingHorizontal: 20,
-        paddingTop: 12,
-        paddingBottom: 40,
-        gap: 8,
+        paddingHorizontal: 16,
+        paddingTop: 4,
+        paddingBottom: 32,
     },
-    card: {
-        borderRadius: 14,
-        padding: 14,
-        gap: 12,
+    sectionTitle: {
+        marginTop: 8,
+        marginBottom: 10,
     },
     cardHeader: {
         flexDirection: "row",
         alignItems: "center",
         gap: 12,
+        minHeight: 48,
     },
-    iconCircle: {
-        width: 36,
-        height: 36,
-        borderRadius: 18,
-        justifyContent: "center",
-        alignItems: "center",
-    },
+    /* A grey track; the picked option is filled in. */
     segmentContainer: {
         flexDirection: "row",
-        borderRadius: 10,
+        borderRadius: Radius.sm,
         padding: 4,
         gap: 4,
+        marginTop: 16,
     },
     segmentOption: {
         flex: 1,
+        flexDirection: "row",
         alignItems: "center",
         justifyContent: "center",
-        paddingVertical: 8,
-        borderRadius: 8,
-        gap: 2,
+        height: 46,
+        borderRadius: Radius.xs,
+        gap: 6,
     },
 });

@@ -1,5 +1,7 @@
 import AppButton from '@/components/AppButton';
 import AppText from '@/components/AppText';
+import Card from '@/components/ui/Card';
+import IconBadge from '@/components/ui/IconBadge';
 import { useAppTheme } from '@/hooks/useAppTheme';
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
@@ -13,16 +15,20 @@ export default function DeliveredReceiverStep({ onComplete, shipmentUuid }: Deli
   const theme = useAppTheme();
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.card }]}>
+    <Card style={styles.card}>
       <View style={styles.header}>
-        <AppText variant="label" style={styles.title}>Delivered at Receiver</AppText>
-        <AppText variant="caption" color="secondaryText">
-          Confirm delivery with receiver OTP
-        </AppText>
+        <IconBadge icon="package-variant-closed-check" tone="brand" />
+        <View style={styles.headerText}>
+          <AppText variant="h3" style={{ color: theme.text }}>Delivered at receiver</AppText>
+          <AppText variant="caption" color="secondaryText">
+            Confirm delivery with receiver OTP
+          </AppText>
+        </View>
       </View>
 
       <AppButton
-        title="Enter Receiver OTP"
+        title="Enter receiver OTP"
+        icon="cellphone-key"
         onPress={() =>
           router.push({
             pathname: '/trip/delivered-receiver-form',
@@ -31,23 +37,27 @@ export default function DeliveredReceiverStep({ onComplete, shipmentUuid }: Deli
         }
         style={styles.button}
       />
-    </View>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    padding: 16,
-    borderRadius: 12,
-    gap: 12,
+  // Same white card as the stop cards on My Trip.
+  card: {
+    marginHorizontal: 16,
+    marginTop: 12,
   },
   header: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+  },
+  headerText: {
+    flex: 1,
+    minWidth: 0,
     gap: 4,
   },
-  title: {
-    fontWeight: '600',
-  },
   button: {
-    borderRadius: 12,
+    marginTop: 16,
   },
 });

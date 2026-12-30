@@ -1,12 +1,16 @@
 import AppButton from "@/components/AppButton";
 import AppText from "@/components/AppText";
 import LiveCamera, { CaptureResult } from "@/components/LiveCamera";
+import StepProgressBar from "@/components/signup/StepProgressBar";
+import Card from "@/components/ui/Card";
+import Chip from "@/components/ui/Chip";
+import IconBadge from "@/components/ui/IconBadge";
+import { Radius } from "@/constants/theme";
 import { useAppTheme } from "@/hooks/useAppTheme";
-import { Feather } from "@expo/vector-icons";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import {
-    Dimensions,
     Image,
     Modal,
     Pressable,
@@ -15,8 +19,6 @@ import {
 } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-aware-scroll-view";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-
-const { height } = Dimensions.get("window");
 
 interface CDLImages {
     front?: CaptureResult;
@@ -54,7 +56,9 @@ export default function Step5CDL({ onNext }: Step5CDLProps) {
     const bothCaptured = !!images.front && !!images.back;
 
     return (
-        <View style={[styles.container, { backgroundColor: theme.card }]}>
+        <View style={[styles.container, { backgroundColor: theme.background }]}>
+            <StepProgressBar currentStep={5} totalSteps={6} />
+
             <KeyboardAwareScrollView
                 enableOnAndroid
                 extraScrollHeight={20}
@@ -63,78 +67,44 @@ export default function Step5CDL({ onNext }: Step5CDLProps) {
                 bounces={false}
                 contentContainerStyle={[
                     styles.scroll,
-                    { backgroundColor: theme.card },
+                    {
+                        backgroundColor: theme.background,
+                        paddingBottom: Math.max(insets.bottom + 24, 40),
+                    },
                 ]}>
-                <View style={styles.greenHeader}>
-                    <View style={styles.imageContainer}>
-                        <Image
-                            source={require("@/assets/images/signup.png")}
-                            style={{ width: "100%" }}
-                        />
-                    </View>
-                </View>
+                <AppText variant="h1" style={styles.title}>
+                    Upload your CDL
+                </AppText>
+                <AppText
+                    variant="body"
+                    color="secondaryText"
+                    style={styles.subtitle}>
+                    Live-capture the front and back of your commercial
+                    driver&apos;s license.
+                </AppText>
 
-                <View
-                    style={[
-                        styles.card,
-                        {
-                            backgroundColor: theme.card,
-                            paddingBottom: Math.max(insets.bottom + 40, 40),
-                        },
-                    ]}>
-                    <View
-                        style={[
-                            styles.stepBadge,
-                            {
-                                backgroundColor: theme.cardSecondary,
-                            },
-                        ]}>
-                        <AppText
-                            variant="label1"
-                            style={[{ color: theme.text }]}>
-                            Step 5
-                        </AppText>
-                    </View>
+                <CDLCaptureRow
+                    label="Upload your CDL front"
+                    placeholder="Capture the front of CDL"
+                    captured={images.front}
+                    onPress={() => setCameraTarget("front")}
+                    onDelete={() => handleDelete("front")}
+                />
 
-                    <AppText
-                        variant="title"
-                        style={[styles.cardTitle, { color: theme.text }]}>
-                        Upload your CDL
-                    </AppText>
-                    <AppText
-                        variant="label1"
-                        style={[
-                            styles.subtitle,
-                            { color: theme.secondaryText },
-                        ]}>
-                        Live - capture the front and back of your Commercial
-                        driver's license
-                    </AppText>
+                <CDLCaptureRow
+                    label="Upload your CDL back"
+                    placeholder="Capture the back of CDL"
+                    captured={images.back}
+                    onPress={() => setCameraTarget("back")}
+                    onDelete={() => handleDelete("back")}
+                />
 
-                    <CDLCaptureRow
-                        label="UPLOAD YOUR CDL FRONT"
-                        placeholder="Capture the front of CDL"
-                        captured={images.front}
-                        onPress={() => setCameraTarget("front")}
-                        onDelete={() => handleDelete("front")}
-                    />
-
-                    <CDLCaptureRow
-                        label="UPLOAD YOUR CDL BACK"
-                        placeholder="Capture the back of CDL"
-                        captured={images.back}
-                        onPress={() => setCameraTarget("back")}
-                        onDelete={() => handleDelete("back")}
-                    />
-
-                    <AppButton
-                        title="Continue"
-                        onPress={() => onNext(images)}
-                        disabled={!bothCaptured}
-                        style={styles.primaryButton}
-                    />
-
-                </View>
+                <AppButton
+                    title="Continue"
+                    onPress={() => onNext(images)}
+                    disabled={!bothCaptured}
+                    style={styles.primaryButton}
+                />
             </KeyboardAwareScrollView>
 
             <Modal
@@ -169,66 +139,92 @@ function CDLCaptureRow({
 }: CDLCaptureRowProps) {
     const theme = useAppTheme();
 
+    /*
+    | A white card with a dashed edge and a camera badge while the side is
+    | still to capture; once captured, a solid card with a small preview of
+    | the photo, a green "Captured" chip and an x to remove it.
+    */
     return (
-        <View style={styles.fieldWrapper}>
-            <AppText variant="caption" style={[{ color: theme.text }]}>
-                {label}
-            </AppText>
-
-            <View
-                style={[
-                    styles.captureRow,
-                    {
-                        backgroundColor: theme.cardSecondary,
-                        borderColor: captured
-                            ? theme.primaryButton
-                            : "transparent",
-                        borderWidth: captured ? 1.5 : 0,
-                    },
-                ]}>
-                <Pressable
-                    onPress={onPress}
-                    style={styles.capturePressable}
-                    hitSlop={8}>
-                    {!captured && (
-                        <Feather
-                            name="camera"
-                            size={18}
-                            color={theme.secondaryText}
-                            style={styles.cameraIcon}
+        <Card
+            padding={16}
+            style={[
+                styles.captureCard,
+                !captured && styles.captureCardEmpty,
+                !captured && { borderColor: theme.routeLine },
+            ]}>
+            <Pressable
+                onPress={onPress}
+                style={({ pressed }) => [
+                    styles.capturePressable,
+                    { opacity: pressed ? 0.7 : 1 },
+                ]}
+                hitSlop={8}>
+                <View style={styles.leading}>
+                    {captured ? (
+                        <Image
+                            source={{ uri: captured.uri }}
+                            resizeMode="cover"
+                            style={[
+                                styles.thumb,
+                                { backgroundColor: theme.cardSecondary },
+                            ]}
                         />
+                    ) : (
+                        <IconBadge icon="camera-outline" tone="brand" size="lg" />
                     )}
-                    <AppText
-                        variant="caption"
-                        style={[
-                            {
-                                color: captured
-                                    ? theme.primaryButton
-                                    : theme.secondaryText,
-                            },
-                        ]}>
-                        {captured ? "Captured Tap to retake" : placeholder}
-                    </AppText>
-                </Pressable>
+                </View>
 
-                {captured ? (
-                    <Pressable
-                        onPress={onDelete}
-                        hitSlop={12}
-                        style={styles.iconContainer}>
-                        <Feather name="x" size={16} color={theme.text as any} />
-                    </Pressable>
-                ) : (
-                    <View style={styles.iconContainer} pointerEvents="none">
-                        <Feather
-                            name="chevron-right"
-                            size={16}
-                            color={theme.secondaryText}
-                        />
-                    </View>
-                )}
-            </View>
-        </View>
+                <View style={styles.captureText}>
+                    <AppText variant="label">{label}</AppText>
+                    {captured ? (
+                        <View style={styles.capturedRow}>
+                            <Chip
+                                label="Captured"
+                                tone="green"
+                                icon="check"
+                                style={styles.capturedChip}
+                            />
+                            <AppText variant="caption" color="secondaryText">
+                                Tap to retake
+                            </AppText>
+                        </View>
+                    ) : (
+                        <AppText variant="caption" color="secondaryText">
+                            {placeholder}
+                        </AppText>
+                    )}
+                </View>
+            </Pressable>
+
+            {captured ? (
+                <Pressable
+                    onPress={onDelete}
+                    hitSlop={12}
+                    accessibilityRole="button"
+                    accessibilityLabel="Remove photo"
+                    style={({ pressed }) => [
+                        styles.removeButton,
+                        {
+                            backgroundColor: theme.cardSecondary,
+                            opacity: pressed ? 0.7 : 1,
+                        },
+                    ]}>
+                    <MaterialCommunityIcons
+                        name="close"
+                        size={18}
+                        color={theme.text}
+                    />
+                </Pressable>
+            ) : (
+                <View style={styles.chevron} pointerEvents="none">
+                    <MaterialCommunityIcons
+                        name="chevron-right"
+                        size={22}
+                        color={theme.secondaryText}
+                    />
+                </View>
+            )}
+        </Card>
     );
 }
 
@@ -238,81 +234,71 @@ const styles = StyleSheet.create({
     },
     scroll: {
         flexGrow: 1,
+        paddingHorizontal: 20,
+        paddingTop: 20,
     },
-    greenHeader: {
-        paddingBottom: 32,
-    },
-    imageContainer: {
-        height: height * 0.35,
-        justifyContent: "center",
-        alignItems: "center",
-    },
-
-    card: {
-        flex: 1,
-        width: "100%",
-        borderTopLeftRadius: 32,
-        borderTopRightRadius: 32,
-        paddingHorizontal: 28,
-       borderWidth:1,
-        borderBottomWidth:0,
-        borderColor:"#B4B4B4",
-        paddingTop: 32,
-        marginTop: -32,
-    },
-    stepBadge: {
-        alignSelf: "center",
-        paddingVertical: 8,
-        paddingHorizontal: 24,
-        borderRadius: 24,
-        marginBottom: 20,
-    },
-
-    cardTitle: {
-        textAlign: "center",
-        marginBottom: 8,
+    title: {
+        marginBottom: 6,
     },
     subtitle: {
-        textAlign: "center",
-        marginBottom: 36,
-
-        paddingHorizontal: 10,
+        marginBottom: 20,
     },
-    fieldWrapper: {
-        marginBottom: 24,
-    },
-
-    captureRow: {
+    captureCard: {
         flexDirection: "row",
         alignItems: "center",
-        paddingVertical: 12,
-        borderRadius: 12,
-        paddingHorizontal: 16,
+        minHeight: 88,
+        marginBottom: 12,
+    },
+    /** A 1.5px dashed edge on every side: the empty slot still to capture. */
+    captureCardEmpty: {
+        borderWidth: 1.5,
+        borderStyle: "dashed",
     },
     capturePressable: {
         flex: 1,
-        height: "100%",
         flexDirection: "row",
         alignItems: "center",
+        gap: 14,
     },
-    cameraIcon: {
-        marginRight: 10,
-    },
-
-    iconContainer: {
+    leading: {
+        width: 56,
+        height: 56,
         justifyContent: "center",
         alignItems: "center",
-        marginLeft: 8,
+    },
+    thumb: {
+        width: 56,
+        height: 56,
+        borderRadius: Radius.sm,
+    },
+    captureText: {
+        flex: 1,
+        gap: 4,
+    },
+    capturedRow: {
+        flexDirection: "row",
+        flexWrap: "wrap",
+        alignItems: "center",
+        gap: 8,
+    },
+    capturedChip: {
+        alignSelf: "center",
+    },
+    removeButton: {
+        width: 36,
+        height: 36,
+        borderRadius: 18,
+        justifyContent: "center",
+        alignItems: "center",
+        marginLeft: 12,
+    },
+    chevron: {
+        justifyContent: "center",
+        alignItems: "center",
+        marginLeft: 12,
     },
     primaryButton: {
-        borderRadius: 16,
-
+        marginTop: 20,
         marginBottom: 24,
-        marginTop: 8,
-    },
-    switchRow: {
-        flexDirection: "row",
-        justifyContent: "center",
-        alignItems: "center",
     },
 });

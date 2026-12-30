@@ -13,9 +13,7 @@ export default function VerificationSectionHeader({
 
     return (
         <View style={styles.container}>
-            <AppText
-                variant="caption"
-                style={[ { color: theme.secondaryText }]}>
+            <AppText variant="h3" style={[{ color: theme.text }]}>
                 {title}
             </AppText>
         </View>
@@ -24,9 +22,9 @@ export default function VerificationSectionHeader({
 
 const styles = StyleSheet.create({
     container: {
-        paddingHorizontal: 4,
+        paddingHorizontal: 2,
         paddingBottom: 4,
-        paddingTop: 8,
+        paddingTop: 24,
     },
    
 });

@@ -2,15 +2,16 @@ import AppButton from "@/components/AppButton";
 import AppInput from "@/components/AppInput";
 import AppText from "@/components/AppText";
 import CountryPicker, { Country, DEFAULT_COUNTRY } from "@/components/CountryPicker";
+import StepProgressBar from "@/components/signup/StepProgressBar";
+import Card from "@/components/ui/Card";
 import { Fonts } from "@/constants/fonts";
+import { Radius } from "@/constants/theme";
 import { useAppTheme } from "@/hooks/useAppTheme";
 import { authApi } from "@/lib/api";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import {
-    Dimensions,
-    Image,
     Pressable,
     StyleSheet,
     TextInput,
@@ -18,8 +19,6 @@ import {
 } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-aware-scroll-view";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-
-const { height } = Dimensions.get("window");
 
 function stripDigits(val: string): string {
     return val.replace(/\D/g, "");
@@ -76,7 +75,9 @@ export default function Step1Phone({ onNext }: Step1PhoneProps) {
     };
 
     return (
-        <View style={[styles.container, { backgroundColor: theme.card }]}>
+        <View style={[styles.container, { backgroundColor: theme.background }]}>
+            <StepProgressBar currentStep={1} totalSteps={6} />
+
             <KeyboardAwareScrollView
                 enableOnAndroid
                 extraScrollHeight={20}
@@ -85,64 +86,47 @@ export default function Step1Phone({ onNext }: Step1PhoneProps) {
                 bounces={false}
                 contentContainerStyle={[
                     styles.scroll,
-                    { backgroundColor: theme.card },
+                    {
+                        backgroundColor: theme.background,
+                        paddingBottom: Math.max(insets.bottom + 24, 40),
+                    },
                 ]}>
-                <View style={styles.greenHeader}>
-                    <View style={styles.imageContainer}>
-                        <Image
-                            source={require("@/assets/images/signup.png")}
-                            style={{ width: "100%" }}
-                        />
-                    </View>
-                </View>
+                <AppText variant="h1" style={styles.title}>
+                    Enter your details
+                </AppText>
+                <AppText
+                    variant="body"
+                    color="secondaryText"
+                    style={styles.subtitle}>
+                    Welcome to DollarTraq. We will send you a six digit code
+                    to verify it&apos;s you.
+                </AppText>
 
-                <View
-                    style={[
-                        styles.card,
-                        {
-                            backgroundColor: theme.card,
-                            paddingBottom: Math.max(insets.bottom + 40, 40),
-                        },
-                    ]}>
-                    <View
-                        style={[
-                            styles.stepBadge,
-                            {
-                                backgroundColor: theme.cardSecondary,
-                            },
-                        ]}>
-                        <AppText
-                            variant="label1"
-                            style={[{ color: theme.text }]}>
-                            Step 1
-                        </AppText>
-                    </View>
-
-                    <AppText
-                        variant="title"
-                        style={[styles.cardTitle, { color: theme.text }]}>
-                        Enter Your Details
-                    </AppText>
-                    <AppText
-                        variant="label1"
-                        color="secondaryText"
-                        style={styles.subtitle}>
-                        Welcome to the dollar traq, We will send you six digit
-                        code to verify it's you
-                    </AppText>
-
+                {/* The form in a white card on the pale page. */}
+                <Card padding={20}>
                     {error ? (
-                        <AppText
-                            variant="caption"
-                            color="err"
-                            style={styles.errorText}>
-                            {error}
-                        </AppText>
+                        <View
+                            style={[
+                                styles.errorBox,
+                                { backgroundColor: theme.dangerTint },
+                            ]}>
+                            <MaterialCommunityIcons
+                                name="alert-circle"
+                                size={18}
+                                color={theme.dangerText}
+                            />
+                            <AppText
+                                variant="caption"
+                                color="dangerText"
+                                style={styles.errorText}>
+                                {error}
+                            </AppText>
+                        </View>
                     ) : null}
 
                     <AppInput
                         ref={phoneRef}
-                        label="PHONE NUMBER"
+                        label="Phone number"
                         placeholder="Enter phone number"
                         keyboardType="phone-pad"
                         autoComplete="tel"
@@ -154,58 +138,54 @@ export default function Step1Phone({ onNext }: Step1PhoneProps) {
                             const raw = stripDigits(t);
                             if (raw.length <= maxLen) setPhone(raw);
                         }}
-                        containerStyle={styles.field}
                         leftIcon={
-                            <View
-                                style={{
-                                    flexDirection: "row",
-                                    alignItems: "center",
-                                }}>
+                            <View style={styles.countryRow}>
                                 <Pressable
                                     onPress={() => setPickerVisible(true)}
                                     style={styles.countryPickerTrigger}
                                     hitSlop={8}>
-                                    <AppText variant="label1">
+                                    <AppText style={styles.flag}>
                                         {selectedCountry.flag}
                                     </AppText>
-                                    <AppText
-                                        variant="label1"
-                                        style={[{ color: theme.text }]}>
+                                    <AppText variant="label" style={styles.dialCode}>
                                         {selectedCountry.dialCode}
                                     </AppText>
                                     <MaterialCommunityIcons
                                         name="chevron-down"
-                                        color={theme.text}
+                                        size={18}
+                                        color={theme.secondaryText}
                                     />
                                 </Pressable>
-                                <View style={styles.divider} />
+                                <View
+                                    style={[
+                                        styles.divider,
+                                        { backgroundColor: theme.border },
+                                    ]}
+                                />
                             </View>
                         }
                     />
+                </Card>
 
-                    <AppButton
-                        title="Continue"
-                        onPress={handleSend}
-                        loading={loading}
-                        disabled={!isValid}
-                        style={styles.primaryButton}
-                    />
+                <AppButton
+                    title="Continue"
+                    onPress={handleSend}
+                    loading={loading}
+                    disabled={!isValid}
+                    style={styles.primaryButton}
+                />
 
-                    <View style={styles.switchRow}>
-                        <AppText variant="label1" color="secondaryText">
-                            Don't have an account?{" "}
+                <View style={styles.switchRow}>
+                    <AppText variant="label1" color="secondaryText">
+                        Already have an account?{" "}
+                    </AppText>
+                    <Pressable
+                        onPress={() => router.push("/(auth)/login" as any)}
+                        hitSlop={8}>
+                        <AppText variant="label" color="accentText">
+                            Log in
                         </AppText>
-                        <Pressable
-                            onPress={() => router.push("/(auth)/login" as any)}
-                            hitSlop={8}>
-                            <AppText
-                                variant="label1"
-                                color="primaryButton"
-                               >
-                                Login now
-                            </AppText>
-                        </Pressable>
-                    </View>
+                    </Pressable>
                 </View>
             </KeyboardAwareScrollView>
 
@@ -225,67 +205,30 @@ const styles = StyleSheet.create({
     },
     scroll: {
         flexGrow: 1,
+        paddingHorizontal: 20,
+        paddingTop: 20,
     },
-    greenHeader: {
-        paddingBottom: 32,
-    },
-    imageContainer: {
-        height: height * 0.35,
-        justifyContent: "center",
-        alignItems: "center",
-    },
-   
-    card: {
-        flex: 1,
-        width: "100%",
-        borderTopLeftRadius: 32,
-        borderTopRightRadius: 32,
-        paddingHorizontal: 28,
-      borderWidth:1,
-        borderBottomWidth:0,
-        borderColor:"#B4B4B4",
-        paddingTop: 32,
-        marginTop: -32,
-    },
-    stepBadge: {
-        alignSelf: "center",
-        paddingVertical: 8,
-        paddingHorizontal: 24,
-        borderRadius: 24,
-        marginBottom: 20,
-    },
-
-    cardTitle: {
-        textAlign: "center",
-        marginBottom: 8,
-      
+    title: {
+        marginBottom: 6,
     },
     subtitle: {
-        textAlign: "center",
-        marginBottom: 32,
-        paddingHorizontal: 10,
+        marginBottom: 20,
+    },
+    errorBox: {
+        flexDirection: "row",
+        alignItems: "flex-start",
+        gap: 10,
+        borderRadius: Radius.sm,
+        paddingVertical: 12,
+        paddingHorizontal: 14,
+        marginBottom: 16,
     },
     errorText: {
-        textAlign: "center",
-        marginBottom: 12,
-        color: "#ec3131ff",
+        flex: 1,
     },
-    field: {
-        marginBottom: 24,
-    },
-    inputLabel: {
-        fontFamily: Fonts.medium,
-        fontSize: 13,
-        marginLeft: 2,
-        marginBottom: 8,
-    },
-    phoneInputWrapper: {
+    countryRow: {
         flexDirection: "row",
         alignItems: "center",
-        height: 56,
-        borderRadius: 12,
-        paddingHorizontal: 16,
-        marginBottom: 32,
     },
     countryPickerTrigger: {
         flexDirection: "row",
@@ -293,22 +236,27 @@ const styles = StyleSheet.create({
         justifyContent: "center",
         gap: 6,
     },
-   
+    flag: {
+        fontSize: 20,
+    },
+    dialCode: {
+        fontFamily: Fonts.semiBold,
+        fontSize: 17,
+    },
     divider: {
         width: 1,
         height: 24,
-        backgroundColor: "#D1D5DB",
-        marginHorizontal: 12,
+        marginLeft: 12,
+        marginRight: 2,
     },
-  
     primaryButton: {
-        borderRadius: 16,
+        marginTop: 20,
         marginBottom: 24,
     },
     switchRow: {
         flexDirection: "row",
+        flexWrap: "wrap",
         justifyContent: "center",
         alignItems: "center",
     },
-   
 });

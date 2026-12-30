@@ -1,4 +1,5 @@
 import { Fonts } from "@/constants/fonts";
+import { Radius } from "@/constants/theme";
 import { useAppTheme } from "@/hooks/useAppTheme";
 import { forwardRef, useState } from "react";
 import {
@@ -39,22 +40,28 @@ const AppInput = forwardRef<TextInput, AppInputProps>(
     const theme = useAppTheme();
     const [focused, setFocused] = useState(false);
 
+    // A white box with a thin edge; brand blue while typing, red on an error.
     const borderColor = error
       ? theme.err
       : focused
         ? theme.primaryButton
-        : theme.cardSecondary;
+        : theme.border;
 
     return (
       <View style={[styles.wrapper, containerStyle]}>
-        {label ? <AppText variant="caption">{label}</AppText> : null}
+        {label ? (
+          <AppText variant="label" style={[styles.label, { color: theme.text }]}>
+            {label}
+          </AppText>
+        ) : null}
 
         <View
           style={[
             styles.inputRow,
             {
-              backgroundColor: theme.background,
+              backgroundColor: theme.card,
               borderColor,
+              borderWidth: focused || error ? 1.5 : 1,
             },
           ]}
         >
@@ -88,7 +95,11 @@ const AppInput = forwardRef<TextInput, AppInputProps>(
           {rightIcon ? <View style={styles.iconRight}>{rightIcon}</View> : null}
         </View>
 
-        {error ? <AppText variant="tiny">{error}</AppText> : null}
+        {error ? (
+          <AppText variant="caption" style={{ color: theme.err }}>
+            {error}
+          </AppText>
+        ) : null}
       </View>
     );
   },
@@ -101,19 +112,21 @@ const styles = StyleSheet.create({
     width: "100%",
     gap: 6,
   },
- 
+  label: {
+    fontFamily: Fonts.semiBold,
+    fontSize: 14,
+  },
   inputRow: {
     flexDirection: "row",
     alignItems: "center",
-    height: 52,
-    borderRadius: 12,
-    borderWidth: 1.5,
-    paddingHorizontal: 14,
+    height: 54,
+    borderRadius: Radius.sm,
+    paddingHorizontal: 16,
   },
   input: {
     flex: 1,
-    fontFamily: Fonts.regular,
-    fontSize: 12,
+    fontFamily: Fonts.medium,
+    fontSize: 16,
     paddingVertical: 0,
   },
   iconLeft: {
@@ -125,11 +138,5 @@ const styles = StyleSheet.create({
     marginLeft: 10,
     justifyContent: "center",
     alignItems: "center",
-  },
-  error: {
-    fontFamily: Fonts.regular,
-    fontSize: 12,
-    color: "#EF4444",
-    marginLeft: 2,
   },
 });

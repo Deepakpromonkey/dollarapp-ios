@@ -1,7 +1,12 @@
-import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 
+import AppButton from "@/components/AppButton";
 import AppText from "@/components/AppText";
+import Card from "@/components/ui/Card";
+import IconBadge from "@/components/ui/IconBadge";
+import { Fonts } from "@/constants/fonts";
+import { FloatShadow, Radius } from "@/constants/theme";
+import { useThemeContext } from "@/context/ThemeContext";
 import { useAppTheme } from "@/hooks/useAppTheme";
 
 interface LocationAlertBannerProps {
@@ -33,65 +38,60 @@ export default function LocationAlertBanner({
   onPressAction,
 }: LocationAlertBannerProps) {
   const theme = useAppTheme();
+  const { isDark } = useThemeContext();
 
   if (!visible) return null;
 
   // Red reads as "nothing is being reported"; amber as "reduced but running".
-  const accent = blocking ? "#DC2626" : "#D97706";
-  const tint = blocking ? "#FEF2F2" : "#FFFBEB";
+  const tone = blocking ? "red" : "amber";
 
   return (
-    <View style={[styles.wrap, { backgroundColor: tint, borderColor: accent }]}>
-      <MaterialCommunityIcons
-        name={blocking ? "map-marker-off" : "map-marker-alert"}
-        size={22}
-        color={accent}
-        style={styles.icon}
-      />
+    <Card style={[styles.wrap, !isDark && FloatShadow]}>
+      <View style={styles.row}>
+        <IconBadge icon={blocking ? "map-marker-off" : "map-marker-alert"} tone={tone} />
 
-      <View style={styles.content}>
-        <AppText variant="label" style={{ color: accent, fontWeight: "700" }}>
-          {title}
-        </AppText>
-        <AppText variant="caption" style={{ color: "#4B5563", marginTop: 2, lineHeight: 18 }}>
-          {body}
-        </AppText>
-
-        <Pressable
-          onPress={onPressAction}
-          hitSlop={6}
-          style={({ pressed }) => [
-            styles.action,
-            { backgroundColor: accent, opacity: pressed ? 0.8 : 1 },
-          ]}
-        >
-          <AppText variant="caption" style={{ color: theme.textCommon, fontWeight: "600" }}>
-            {actionLabel}
+        <View style={styles.content}>
+          <AppText variant="label" style={{ color: theme.text, fontFamily: Fonts.bold }}>
+            {title}
           </AppText>
-        </Pressable>
+          <AppText variant="caption" style={{ color: theme.secondaryText, marginTop: 2 }}>
+            {body}
+          </AppText>
+
+          <AppButton
+            title={actionLabel}
+            onPress={onPressAction}
+            style={styles.action}
+            textStyle={styles.actionText}
+          />
+        </View>
       </View>
-    </View>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
+  // A white card floating over the map, a little higher than the cards on the page.
   wrap: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 10,
     marginHorizontal: 16,
     marginTop: 12,
     padding: 14,
-    borderRadius: 14,
-    borderWidth: 1.5,
   },
-  icon: { marginTop: 2 },
-  content: { flex: 1 },
+  row: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 12,
+  },
+  content: { flex: 1, minWidth: 0 },
+  // A compact blue button, sized to its label.
   action: {
     alignSelf: "flex-start",
-    marginTop: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 8,
+    marginTop: 12,
+    height: 38,
+    paddingHorizontal: 16,
+    borderRadius: Radius.xs + 2,
+  },
+  actionText: {
+    fontSize: 14,
   },
 });

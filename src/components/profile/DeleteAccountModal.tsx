@@ -1,5 +1,8 @@
 import AppButton from "@/components/AppButton";
 import AppText from "@/components/AppText";
+import IconBadge from "@/components/ui/IconBadge";
+import { Fonts } from "@/constants/fonts";
+import { Radius } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
 import { useAppTheme } from "@/hooks/useAppTheme";
 import { friendlyError } from "@/lib/loadApi";
@@ -13,6 +16,7 @@ import {
     StyleSheet,
     View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 /*
 | Asking for the account to be deleted.
@@ -40,9 +44,6 @@ const DAY_MS = 24 * HOUR_MS;
 | email name the same day.
 */
 const DEADLINE_MARGIN_MS = 36 * HOUR_MS;
-
-const DANGER = "#EF4444";
-const WARNING = "#F59E0B";
 
 const MONTHS = [
     "Jan", "Feb", "Mar", "Apr", "May", "Jun",
@@ -82,6 +83,8 @@ export default function DeleteAccountModal({
     hasActiveLoad = false,
 }: DeleteAccountModalProps) {
     const theme = useAppTheme();
+    // Only to keep the buttons clear of the home indicator.
+    const insets = useSafeAreaInsets();
     const { requestAccountDeletion, signOutLocally } = useAuth();
 
     const [confirmed, setConfirmed] = useState(false);
@@ -147,29 +150,26 @@ export default function DeleteAccountModal({
             animationType="fade"
             statusBarTranslucent
             onRequestClose={close}>
+            {/* A bottom sheet, like the ride apps' confirm screens. */}
             <View style={styles.backdrop}>
                 <View style={[styles.card, { backgroundColor: theme.card }]}>
+                    <View style={[styles.handle, { backgroundColor: theme.border }]} />
+
                     <ScrollView
                         contentContainerStyle={styles.content}
                         showsVerticalScrollIndicator={false}
                         bounces={false}>
-                        <View style={styles.iconCircle}>
-                            <MaterialCommunityIcons
-                                name="account-remove-outline"
-                                size={26}
-                                color={DANGER}
-                            />
-                        </View>
+                        <IconBadge icon="account-remove-outline" tone="red" size="lg" />
 
                         <AppText
-                            variant="title"
-                            style={{ color: theme.text, textAlign: "center" }}>
+                            variant="h2"
+                            style={{ color: theme.text }}>
                             Delete your account?
                         </AppText>
 
-                        <AppText variant="label1" style={{ color: theme.text }}>
+                        <AppText variant="body" style={{ color: theme.text }}>
                             {"If you don't log in again by "}
-                            <AppText variant="label" style={{ color: theme.text }}>
+                            <AppText variant="body" style={{ color: theme.text, fontFamily: Fonts.bold }}>
                                 {deleteBy}
                             </AppText>
                             , we will permanently delete your DollarTraq account
@@ -178,11 +178,11 @@ export default function DeleteAccountModal({
                             photo and location history.
                         </AppText>
 
-                        <AppText variant="label1" style={{ color: theme.text }}>
+                        <AppText variant="body" style={{ color: theme.text }}>
                             You will be signed out on all devices now.
                         </AppText>
 
-                        <AppText variant="label1" style={{ color: theme.text }}>
+                        <AppText variant="body" style={{ color: theme.text }}>
                             Changed your mind? Just log in before {deleteBy} and
                             nothing is deleted.
                         </AppText>
@@ -197,11 +197,11 @@ export default function DeleteAccountModal({
                         </AppText>
 
                         {hasActiveLoad && (
-                            <View style={styles.warning}>
+                            <View style={[styles.warning, { backgroundColor: theme.warningTint }]}>
                                 <MaterialCommunityIcons
                                     name="alert-outline"
-                                    size={18}
-                                    color={WARNING}
+                                    size={20}
+                                    color={theme.warningText}
                                 />
                                 <AppText
                                     variant="caption"
@@ -219,7 +219,7 @@ export default function DeleteAccountModal({
                             accessibilityRole="checkbox"
                             accessibilityState={{ checked: confirmed }}
                             hitSlop={6}
-                            style={styles.checkRow}>
+                            style={[styles.checkRow, { backgroundColor: theme.cardSecondary }]}>
                             <MaterialCommunityIcons
                                 name={
                                     confirmed
@@ -227,10 +227,10 @@ export default function DeleteAccountModal({
                                         : "checkbox-blank-outline"
                                 }
                                 size={24}
-                                color={confirmed ? DANGER : theme.secondaryText}
+                                color={confirmed ? theme.err : theme.secondaryText}
                             />
                             <AppText
-                                variant="label1"
+                                variant="label"
                                 style={{ color: theme.text, flex: 1 }}>
                                 I understand my account will be deleted after{" "}
                                 {GRACE_DAYS} days
@@ -238,21 +238,24 @@ export default function DeleteAccountModal({
                         </Pressable>
 
                         {error ? (
-                            <View style={styles.errorBox}>
-                                <AppText variant="caption" style={{ color: DANGER }}>
+                            <View style={[styles.errorBox, { backgroundColor: theme.dangerTint }]}>
+                                <AppText variant="caption" style={{ color: theme.dangerText }}>
                                     {error}
                                 </AppText>
                             </View>
                         ) : null}
                     </ScrollView>
 
-                    <View style={styles.actions}>
+                    <View style={[styles.actions, { paddingBottom: Math.max(insets.bottom, 12) + 8 }]}>
+                        {/* Red, as the one step that deletes something. */}
                         <AppButton
                             title="Delete account"
                             onPress={handleDelete}
                             disabled={!confirmed}
                             loading={submitting}
-                            style={styles.deleteButton}
+                            style={{ backgroundColor: theme.err }}
+                            // White on red in both themes.
+                            textStyle={{ color: theme.textCommon }}
                         />
                         <AppButton
                             title="Keep my account"
@@ -270,58 +273,50 @@ export default function DeleteAccountModal({
 const styles = StyleSheet.create({
     backdrop: {
         flex: 1,
-        backgroundColor: "rgba(0,0,0,0.55)",
-        justifyContent: "center",
-        padding: 20,
+        backgroundColor: "rgba(15,27,51,0.45)",
+        justifyContent: "flex-end",
     },
+    /* The sheet: rounded top corners, flush with the bottom of the screen. */
     card: {
-        borderRadius: 20,
-        maxHeight: "90%",
+        borderTopLeftRadius: Radius.sheet,
+        borderTopRightRadius: Radius.sheet,
+        maxHeight: "92%",
         overflow: "hidden",
     },
-    content: {
-        padding: 20,
-        gap: 12,
-    },
-    iconCircle: {
+    handle: {
         alignSelf: "center",
-        width: 52,
-        height: 52,
-        borderRadius: 26,
-        backgroundColor: "#EF444418",
-        justifyContent: "center",
-        alignItems: "center",
+        width: 40,
+        height: 5,
+        borderRadius: 3,
+        marginTop: 10,
+    },
+    content: {
+        paddingHorizontal: 20,
+        paddingTop: 20,
+        paddingBottom: 8,
+        gap: 16,
     },
     warning: {
         flexDirection: "row",
         alignItems: "flex-start",
-        gap: 8,
-        padding: 12,
-        borderRadius: 12,
-        borderWidth: 1,
-        borderColor: "#F59E0B40",
-        backgroundColor: "#F59E0B18",
+        gap: 10,
+        padding: 14,
+        borderRadius: Radius.sm,
     },
     checkRow: {
         flexDirection: "row",
         alignItems: "center",
-        gap: 10,
-        paddingVertical: 4,
+        gap: 12,
+        padding: 16,
+        borderRadius: Radius.sm,
     },
     errorBox: {
-        borderRadius: 10,
-        borderWidth: 1,
-        borderColor: "#EF444440",
-        backgroundColor: "#EF444418",
-        padding: 12,
+        borderRadius: Radius.sm,
+        padding: 14,
     },
     actions: {
         paddingHorizontal: 20,
-        paddingBottom: 20,
-        paddingTop: 4,
+        paddingTop: 12,
         gap: 10,
-    },
-    deleteButton: {
-        backgroundColor: DANGER,
     },
 });

@@ -1,21 +1,21 @@
 import AppButton from "@/components/AppButton";
 import AppInput from "@/components/AppInput";
 import AppText from "@/components/AppText";
+import StepProgressBar from "@/components/signup/StepProgressBar";
+import Card from "@/components/ui/Card";
+import { Radius } from "@/constants/theme";
 import { useAppTheme } from "@/hooks/useAppTheme";
 import { authApi } from "@/lib/api";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useRef, useState } from "react";
 import {
-    Dimensions,
-    Image,
     StyleSheet,
     TextInput,
     View
 } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-aware-scroll-view";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-
-const { height } = Dimensions.get("window");
 
 interface ProfileData {
     name: string;
@@ -93,7 +93,9 @@ export default function Step3Profile({ registrationToken, onNext }: Step3Profile
     };
 
     return (
-        <View style={[styles.container, { backgroundColor: theme.card }]}>
+        <View style={[styles.container, { backgroundColor: theme.background }]}>
+            <StepProgressBar currentStep={3} totalSteps={6} />
+
             <KeyboardAwareScrollView
                 enableOnAndroid
                 extraScrollHeight={20}
@@ -102,65 +104,46 @@ export default function Step3Profile({ registrationToken, onNext }: Step3Profile
                 bounces={false}
                 contentContainerStyle={[
                     styles.scroll,
-                    { backgroundColor: theme.card },
+                    {
+                        backgroundColor: theme.background,
+                        paddingBottom: Math.max(insets.bottom + 24, 40),
+                    },
                 ]}>
-                <View style={styles.greenHeader}>
-                    <View style={styles.imageContainer}>
-                        <Image
-                            source={require("@/assets/images/signup.png")}
-                            style={{ width: "100%" }}
-                        />
-                    </View>
-                </View>
+                <AppText variant="h1" style={styles.title}>
+                    Create your profile
+                </AppText>
+                <AppText
+                    variant="body"
+                    color="secondaryText"
+                    style={styles.subtitle}>
+                    Welcome to DollarTraq. We will send you a six digit code
+                    to verify it&apos;s you.
+                </AppText>
 
-                <View
-                    style={[
-                        styles.card,
-                        {
-                            backgroundColor: theme.card,
-                            paddingBottom: Math.max(insets.bottom + 40, 40),
-                        },
-                    ]}>
-                    <View
-                        style={[
-                            styles.stepBadge,
-                            {
-                                backgroundColor: theme.cardSecondary,
-                            },
-                        ]}>
-                        <AppText
-                            variant="label1"
-                            style={[{ color: theme.text }]}>
-                            Step 3
-                        </AppText>
-                    </View>
-
-                    <AppText
-                        variant="title"
-                        style={[styles.cardTitle, { color: theme.text }]}>
-                        Create Your Profile
-                    </AppText>
-                    <AppText
-                        variant="label1"
-                        style={[
-                            styles.subtitle,
-                            { color: theme.secondaryText },
-                        ]}>
-                        Welcome to the dollar traq, We will send you six digit
-                        code to verify it's you
-                    </AppText>
-
+                {/* The form in a white card on the pale page. */}
+                <Card padding={20} style={styles.formCard}>
                     {apiError ? (
-                        <AppText
-                            variant="caption"
-                            color="err"
-                            style={styles.errorText}>
-                            {apiError}
-                        </AppText>
+                        <View
+                            style={[
+                                styles.errorBox,
+                                { backgroundColor: theme.dangerTint },
+                            ]}>
+                            <MaterialCommunityIcons
+                                name="alert-circle"
+                                size={18}
+                                color={theme.dangerText}
+                            />
+                            <AppText
+                                variant="caption"
+                                color="dangerText"
+                                style={styles.errorText}>
+                                {apiError}
+                            </AppText>
+                        </View>
                     ) : null}
 
                     <AppInput
-                        label="NAME"
+                        label="Name"
                         placeholder="Enter your name"
                         autoCapitalize="words"
                         autoComplete="name"
@@ -174,12 +157,11 @@ export default function Step3Profile({ registrationToken, onNext }: Step3Profile
                                 setErrors((e) => ({ ...e, name: undefined }));
                         }}
                         error={errors.name}
-                        containerStyle={styles.field}
                     />
 
                     <AppInput
                         ref={carrierRef}
-                        label="CARRIER"
+                        label="Carrier"
                         placeholder="Enter your carrier"
                         autoCapitalize="words"
                         returnKeyType="next"
@@ -195,12 +177,11 @@ export default function Step3Profile({ registrationToken, onNext }: Step3Profile
                                 }));
                         }}
                         error={errors.carrier}
-                        containerStyle={styles.field}
                     />
 
                     <AppInput
                         ref={emailRef}
-                        label="EMAIL"
+                        label="Email"
                         placeholder="Please enter your email address"
                         keyboardType="email-address"
                         autoCapitalize="none"
@@ -215,12 +196,11 @@ export default function Step3Profile({ registrationToken, onNext }: Step3Profile
                                 setErrors((e) => ({ ...e, email: undefined }));
                         }}
                         error={errors.email}
-                        containerStyle={styles.field}
                     />
 
                     <AppInput
                         ref={passwordRef}
-                        label="PASSWORD"
+                        label="Password"
                         placeholder="Enter your password"
                         secureTextEntry
                         autoCapitalize="none"
@@ -234,18 +214,16 @@ export default function Step3Profile({ registrationToken, onNext }: Step3Profile
                                 setErrors((e) => ({ ...e, password: undefined }));
                         }}
                         error={errors.password}
-                        containerStyle={styles.field}
                     />
+                </Card>
 
-                    <AppButton
-                        title="Continue"
-                        onPress={handleContinue}
-                        loading={loading}
-                        disabled={!name.trim() || !carrier.trim() || !email.trim() || !password.trim()}
-                        style={styles.primaryButton}
-                    />
-
-                </View>
+                <AppButton
+                    title="Continue"
+                    onPress={handleContinue}
+                    loading={loading}
+                    disabled={!name.trim() || !carrier.trim() || !email.trim() || !password.trim()}
+                    style={styles.primaryButton}
+                />
             </KeyboardAwareScrollView>
         </View>
     );
@@ -257,62 +235,31 @@ const styles = StyleSheet.create({
     },
     scroll: {
         flexGrow: 1,
+        paddingHorizontal: 20,
+        paddingTop: 20,
     },
-    greenHeader: {
-        paddingBottom: 32,
-    },
-    imageContainer: {
-        height: height * 0.35,
-        justifyContent: "center",
-        alignItems: "center",
-    },
-
-    card: {
-        flex: 1,
-        width: "100%",
-        borderTopLeftRadius: 32,
-        borderTopRightRadius: 32,
-        paddingHorizontal: 28,
-           borderWidth:1,
-        borderBottomWidth:0,
-        borderColor:"#B4B4B4",
-        paddingTop: 32,
-        marginTop: -32,
-    },
-    stepBadge: {
-        alignSelf: "center",
-        paddingVertical: 8,
-        paddingHorizontal: 24,
-        borderRadius: 24,
-        marginBottom: 20,
-    },
-
-    cardTitle: {
-        textAlign: "center",
-        marginBottom: 8,
+    title: {
+        marginBottom: 6,
     },
     subtitle: {
-        textAlign: "center",
-        marginBottom: 36,
-        paddingHorizontal: 10,
+        marginBottom: 20,
+    },
+    formCard: {
+        gap: 16,
+    },
+    errorBox: {
+        flexDirection: "row",
+        alignItems: "flex-start",
+        gap: 10,
+        borderRadius: Radius.sm,
+        paddingVertical: 12,
+        paddingHorizontal: 14,
     },
     errorText: {
-        textAlign: "center",
-        marginBottom: 16,
-        color: "#ec3131ff",
-    },
-    field: {
-        marginBottom: 24,
+        flex: 1,
     },
     primaryButton: {
-        borderRadius: 16,
-
+        marginTop: 20,
         marginBottom: 24,
-        marginTop: 8,
-    },
-    switchRow: {
-        flexDirection: "row",
-        justifyContent: "center",
-        alignItems: "center",
     },
 });

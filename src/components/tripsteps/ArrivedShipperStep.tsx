@@ -1,8 +1,12 @@
+import AppButton from '@/components/AppButton';
 import AppText from '@/components/AppText';
+import Card from '@/components/ui/Card';
+import IconBadge from '@/components/ui/IconBadge';
+import { Radius } from '@/constants/theme';
 import { useAppTheme } from '@/hooks/useAppTheme';
 import { api } from '@/lib/api';
 import { invalidate } from '@/lib/invalidate';
-import MaterialIcons from '@expo/vector-icons/build/MaterialIcons';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
 import {
   ensureForegroundLocation,
@@ -82,143 +86,117 @@ export default function ArrivedShipperStep({
   };
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.card }]}>
-      <View style={[styles.stepRow, { backgroundColor: theme.primaryButton, borderRadius: 10 }]}>
-        {!equipmentVerified && (
-          <Pressable
-            onPress={() =>
-                router.push({
-                    pathname: "/trip/equipment-verification",
-                    // Shown only for a load My Trip already knows is activated.
-                    params: shipmentUuid ? { uuid: shipmentUuid, activated: "1" } : {},
-                })
-            }
-            hitSlop={8}
-            style={{
-              flex: 1,
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 6,
-              justifyContent: "center",
-            }}
-          >
-            <MaterialIcons
-              name="verified"
-              size={20}
-              color="#fff"
-            />
-            <AppText
-              variant="label1"
-              style={{
-                color: "#fff",
-                fontWeight: "600",
-              }}
-            >
-              Verify Equipment
+    <Card style={styles.card}>
+      <View style={styles.header}>
+        <IconBadge
+          icon={equipmentVerified ? 'map-marker-radius-outline' : 'truck-check-outline'}
+          tone={equipmentVerified ? 'brand' : 'amber'}
+        />
+        <View style={styles.headerText}>
+          <AppText variant="h3" style={{ color: theme.text }}>
+            {equipmentVerified ? 'Check in at the shipper' : 'Before you check in'}
+          </AppText>
+
+          {/* Equipment can be photographed anywhere; only arriving needs the 500 m. */}
+          {!equipmentVerified ? (
+            <AppText variant="caption" color="secondaryText">
+              Complete equipment verification first
             </AppText>
-          </Pressable>
-        )}
-        
-        {equipmentVerified && (
-          <Pressable
-            onPress={handleArrive}
-            disabled={!canArrive || !equipmentVerified || submitting}
-            style={{
-              flex: 1,
-              backgroundColor: theme.primaryButton,
-              gap: 6,
-              justifyContent: "center",
-              alignItems: "center",
-              opacity: (!canArrive || submitting) ? 0.5 : 1,
-            }}
-          >
-            <AppText
-              variant="label1"
-              style={{
-                color: "#fff",
-                fontWeight: "600",
-              }}
-            >
-              {submitting ? 'Marking Arrival...' : 'Arrived at Shipper'}
+          ) : !canArrive ? (
+            <AppText variant="caption" color="secondaryText">
+              Get within 500m of origin to activate this step
             </AppText>
-          </Pressable>
-        )}
+          ) : null}
+        </View>
       </View>
 
-      {/* Equipment can be photographed anywhere; only arriving needs the 500 m. */}
-      {!equipmentVerified ? (
-        <AppText variant="tiny" color="secondaryText" style={styles.hint}>
-          Complete equipment verification first
-        </AppText>
-      ) : !canArrive ? (
-        <AppText variant="tiny" color="secondaryText" style={styles.hint}>
-          Get within 500m of origin to activate this step
-        </AppText>
-      ) : null}
+      {!equipmentVerified && (
+        <AppButton
+          title="Verify equipment"
+          icon="camera-outline"
+          onPress={() =>
+              router.push({
+                  pathname: "/trip/equipment-verification",
+                  // Shown only for a load My Trip already knows is activated.
+                  params: shipmentUuid ? { uuid: shipmentUuid, activated: "1" } : {},
+              })
+          }
+          style={styles.mainAction}
+        />
+      )}
+
+      {equipmentVerified && (
+        <AppButton
+          title={submitting ? 'Marking arrival...' : 'Arrived at shipper'}
+          icon="map-marker-check-outline"
+          onPress={handleArrive}
+          disabled={!canArrive || !equipmentVerified || submitting}
+          style={styles.mainAction}
+        />
+      )}
 
       {locationIssue ? (
-        <View style={styles.locationIssue}>
-          <AppText variant="caption" style={{ color: theme.err }}>
-            {LOCATION_ISSUE_TEXT[locationIssue]}
-          </AppText>
-          <Pressable onPress={() => Linking.openSettings()} hitSlop={8}>
-            <AppText variant="caption" style={{ color: theme.primaryButton, fontWeight: '600' }}>
+        <View style={[styles.notice, { backgroundColor: theme.dangerTint }]}>
+          <View style={styles.noticeRow}>
+            <MaterialCommunityIcons
+              name="map-marker-off-outline"
+              size={20}
+              color={theme.dangerText}
+              style={styles.noticeIcon}
+            />
+            <AppText variant="caption" style={{ color: theme.dangerText, flex: 1 }}>
+              {LOCATION_ISSUE_TEXT[locationIssue]}
+            </AppText>
+          </View>
+          <Pressable onPress={() => Linking.openSettings()} hitSlop={8} style={styles.settingsLink}>
+            <AppText variant="label" style={{ color: theme.accentText }}>
               Open Settings
             </AppText>
           </Pressable>
         </View>
       ) : null}
-    </View>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    padding: 16,
-    borderRadius: 12,
-    gap: 12,
+  // Same white card as the stop cards under it.
+  card: {
+    marginHorizontal: 16,
+    marginTop: 12,
   },
   header: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+  },
+  headerText: {
+    flex: 1,
+    minWidth: 0,
     gap: 4,
   },
-  title: {
-    fontWeight: '600',
+  // The step's one big blue button.
+  mainAction: {
+    marginTop: 16,
   },
-  stepRow: {
-    flexDirection: "row",
-    justifyContent: "center",
-    alignItems: "center",
+  // Why the location could not be used, with the way to fix it.
+  notice: {
+    borderRadius: Radius.sm,
     padding: 12,
-    borderRadius: 10,
+    marginTop: 12,
+    gap: 4,
   },
-  stepNumBox: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    justifyContent: 'center',
-    alignItems: 'center',
+  noticeRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
   },
-  inlineBtn: {
-    paddingHorizontal: 20,
-    paddingVertical: 0,
-    minHeight: 34,
+  noticeIcon: {
+    marginTop: 1,
   },
-  doneBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 20,
-    backgroundColor: '#F0FDF4',
-  },
-  button: {
-    marginTop: 4,
-  },
-  hint: {
-    textAlign: 'center',
-    marginTop: -4,
-  },
-  locationIssue: {
-    alignItems: 'center',
-    gap: 6,
+  settingsLink: {
+    alignSelf: 'flex-start',
+    paddingVertical: 6,
+    marginLeft: 30,
   },
 });
-

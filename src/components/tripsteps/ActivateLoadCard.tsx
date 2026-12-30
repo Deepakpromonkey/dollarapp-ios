@@ -1,11 +1,12 @@
 import AppButton from "@/components/AppButton";
 import AppText from "@/components/AppText";
+import Card from "@/components/ui/Card";
+import IconBadge from "@/components/ui/IconBadge";
 import { useAppTheme } from "@/hooks/useAppTheme";
 import { ApiError } from "@/lib/api";
 import { invalidate } from "@/lib/invalidate";
 import { friendlyError, loadApi } from "@/lib/loadApi";
 import type { Shipment } from "@/types/shipment";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useState } from "react";
 import { Alert, StyleSheet, View } from "react-native";
@@ -53,76 +54,72 @@ export default function ActivateLoadCard({ shipment, blockedBy }: ActivateLoadCa
   if (blockedBy) {
     const blocker = blockedBy.shipment_no || null;
     return (
-      <View style={[styles.card, { backgroundColor: theme.card }]}>
-        <View style={[styles.icon, { backgroundColor: "#D9770618" }]}>
-          <MaterialCommunityIcons name="truck-alert-outline" size={26} color="#D97706" />
+      <Card style={styles.card}>
+        <View style={styles.header}>
+          <IconBadge icon="truck-alert-outline" tone="amber" />
+          <View style={styles.headerText}>
+            <AppText variant="h3" style={{ color: theme.text }}>
+              Finish your active load first
+            </AppText>
+            <AppText variant="caption" style={{ color: theme.secondaryText }}>
+              {`You are on ${blocker ?? "another load"}. Complete it before starting this load.`}
+            </AppText>
+          </View>
         </View>
-        <AppText variant="label" style={[styles.title, { color: theme.text }]}>
-          Finish your active load first
-        </AppText>
-        <AppText variant="caption" style={[styles.body, { color: theme.secondaryText }]}>
-          {`You are on ${blocker ?? "another load"}. Complete it before starting this load.`}
-        </AppText>
         <AppButton
           title={blocker ? `Open ${blocker}` : "Open active load"}
+          icon="truck-outline"
           onPress={() =>
             router.push({ pathname: "/loads/[id]", params: { id: blockedBy.uuid } })
           }
           style={styles.button}
         />
-      </View>
+      </Card>
     );
   }
 
   return (
-    <View style={[styles.card, { backgroundColor: theme.card }]}>
-      <View style={[styles.icon, { backgroundColor: theme.primaryButton + "18" }]}>
-        <MaterialCommunityIcons name="play-circle-outline" size={26} color={theme.primaryButton} />
+    <Card style={styles.card}>
+      <View style={styles.header}>
+        <IconBadge icon="truck-fast-outline" tone="brand" />
+        <View style={styles.headerText}>
+          <AppText variant="h3" style={{ color: theme.text }}>
+            Activate this load to start
+          </AppText>
+          <AppText variant="caption" style={{ color: theme.secondaryText }}>
+            Activating unlocks equipment verification and the trip steps.
+          </AppText>
+        </View>
       </View>
-      <AppText variant="label" style={[styles.title, { color: theme.text }]}>
-        Activate this load to start
-      </AppText>
-      <AppText variant="caption" style={[styles.body, { color: theme.secondaryText }]}>
-        Activating unlocks equipment verification and the trip steps.
-      </AppText>
       <AppButton
         title={activating ? "Activating..." : "Activate Load"}
+        icon="play-circle-outline"
         onPress={activate}
         loading={activating}
         disabled={activating}
         style={styles.button}
       />
-    </View>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
+  // Same white card as the stop cards: a tinted badge, a bold title, one big blue button.
   card: {
     marginHorizontal: 16,
-    marginTop: 8,
-    borderRadius: 16,
-    padding: 18,
-    alignItems: "center",
-    gap: 8,
+    marginTop: 12,
   },
-  icon: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 2,
+  header: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 12,
   },
-  title: {
-    fontWeight: "700",
-    textAlign: "center",
-  },
-  body: {
-    textAlign: "center",
-    lineHeight: 20,
+  headerText: {
+    flex: 1,
+    minWidth: 0,
+    gap: 4,
   },
   button: {
-    alignSelf: "stretch",
-    marginTop: 6,
+    marginTop: 16,
   },
 });

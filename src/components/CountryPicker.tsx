@@ -1,5 +1,8 @@
 import AppText from "@/components/AppText";
+import { Fonts } from "@/constants/fonts";
+import { Radius } from "@/constants/theme";
 import { useAppTheme } from "@/hooks/useAppTheme";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useState } from "react";
 import {
     Dimensions,
@@ -155,91 +158,124 @@ export default function CountryPicker({
                     style={StyleSheet.absoluteFill}
                     onPress={handleClose}
                 />
+                {/* A white sheet with a grab handle, rising from the bottom. */}
                 <View
                     style={[
                         styles.modalContent,
                         {
-                            backgroundColor: theme.card || "#ffffff",
+                            backgroundColor: theme.card,
                             paddingBottom: Math.max(insets.bottom, 20),
                         },
                     ]}>
+                    <View
+                        style={[styles.handle, { backgroundColor: theme.border }]}
+                    />
+
                     <View style={styles.modalHeader}>
-                        <AppText
-                            variant="title"
-                            style={{ fontSize: 18, color: theme.text }}>
-                            Select Country
-                        </AppText>
-                        <Pressable onPress={handleClose} hitSlop={12}>
-                            <AppText
-                                style={{
-                                    fontSize: 24,
-                                    color: theme.secondaryText,
-                                }}>
-                                ×
-                            </AppText>
+                        <AppText variant="h3">Select country</AppText>
+                        <Pressable
+                            onPress={handleClose}
+                            hitSlop={12}
+                            accessibilityRole="button"
+                            accessibilityLabel="Close"
+                            style={({ pressed }) => [
+                                styles.closeButton,
+                                {
+                                    backgroundColor: theme.cardSecondary,
+                                    opacity: pressed ? 0.7 : 1,
+                                },
+                            ]}>
+                            <MaterialCommunityIcons
+                                name="close"
+                                size={20}
+                                color={theme.text}
+                            />
                         </Pressable>
                     </View>
 
-                    <TextInput
+                    <View
                         style={[
-                            styles.searchInput,
+                            styles.searchRow,
                             {
-                                backgroundColor:
-                                    theme.cardSecondary || "#F4F6F9",
-                                color: theme.text,
+                                backgroundColor: theme.cardSecondary,
+                                borderColor: theme.border,
                             },
-                        ]}
-                        placeholder="Search country or code"
-                        placeholderTextColor={theme.secondaryText}
-                        value={searchQuery}
-                        onChangeText={setSearchQuery}
-                        autoCorrect={false}
-                    />
+                        ]}>
+                        <MaterialCommunityIcons
+                            name="magnify"
+                            size={20}
+                            color={theme.secondaryText}
+                        />
+                        <TextInput
+                            style={[styles.searchInput, { color: theme.text }]}
+                            placeholder="Search country or code"
+                            placeholderTextColor={theme.secondaryText}
+                            value={searchQuery}
+                            onChangeText={setSearchQuery}
+                            autoCorrect={false}
+                        />
+                    </View>
 
                     <FlatList
                         data={filteredCountries}
                         keyExtractor={(item) => item.code + item.name}
                         showsVerticalScrollIndicator={false}
                         keyboardShouldPersistTaps="handled"
+                        contentContainerStyle={styles.listContent}
+                        ItemSeparatorComponent={() => (
+                            <View
+                                style={[
+                                    styles.separator,
+                                    { backgroundColor: theme.border },
+                                ]}
+                            />
+                        )}
                         renderItem={({ item }) => {
                             const isSelected =
                                 item.code === selectedCountryCode;
                             return (
                                 <Pressable
-                                    style={[
+                                    style={({ pressed }) => [
                                         styles.countryItem,
                                         isSelected && {
-                                            backgroundColor:
-                                                theme.primaryButton + "15",
+                                            backgroundColor: theme.accentTint,
                                         },
+                                        { opacity: pressed ? 0.6 : 1 },
                                     ]}
                                     onPress={() => {
                                         onSelect(item);
                                         handleClose();
                                     }}>
+                                    <View style={styles.flagBox}>
+                                        <AppText style={styles.flag}>
+                                            {item.flag}
+                                        </AppText>
+                                    </View>
                                     <AppText
-                                        style={{
-                                            fontSize: 24,
-                                            marginRight: 12,
-                                        }}>
-                                        {item.flag}
-                                    </AppText>
-                                    <AppText
-                                        style={[
-                                            styles.countryName,
-                                            { color: theme.text },
-                                        ]}>
+                                        variant={isSelected ? "label" : "label1"}
+                                        color={isSelected ? "accentText" : "text"}
+                                        style={styles.countryName}>
                                         {item.name}
                                     </AppText>
                                     <AppText
-                                        style={{
-                                            color: isSelected
-                                                ? theme.primaryButton
-                                                : theme.secondaryText,
-                                            fontWeight: "600",
-                                        }}>
+                                        variant="label1"
+                                        color={
+                                            isSelected
+                                                ? "accentText"
+                                                : "secondaryText"
+                                        }
+                                        style={styles.dialCode}>
                                         {item.dialCode}
                                     </AppText>
+                                    <View style={styles.checkSlot}>
+                                        {isSelected ? (
+                                            <MaterialCommunityIcons
+                                                name="check-circle"
+                                                size={20}
+                                                color={theme.primaryButton}
+                                            />
+                                        ) : null}
+                                    </View>
                                 </Pressable>
                             );
                         }}
@@ -253,40 +289,89 @@ export default function CountryPicker({
 const styles = StyleSheet.create({
     modalOverlay: {
         flex: 1,
-        backgroundColor: "rgba(0, 0, 0, 0.5)",
+        // The navy backdrop every sheet in the app uses.
+        backgroundColor: "rgba(15,27,51,0.45)",
         justifyContent: "flex-end",
     },
     modalContent: {
         height: height * 0.7,
-        borderTopLeftRadius: 24,
-        borderTopRightRadius: 24,
-        paddingHorizontal: 20,
-        paddingTop: 20,
+        borderTopLeftRadius: Radius.sheet,
+        borderTopRightRadius: Radius.sheet,
+        paddingHorizontal: 16,
+        paddingTop: 10,
+    },
+    handle: {
+        alignSelf: "center",
+        width: 40,
+        height: 5,
+        borderRadius: 3,
+        marginBottom: 14,
     },
     modalHeader: {
         flexDirection: "row",
         justifyContent: "space-between",
         alignItems: "center",
-        marginBottom: 20,
+        paddingHorizontal: 4,
+        marginBottom: 14,
+    },
+    closeButton: {
+        width: 36,
+        height: 36,
+        borderRadius: 18,
+        justifyContent: "center",
+        alignItems: "center",
+    },
+    searchRow: {
+        flexDirection: "row",
+        alignItems: "center",
+        height: 50,
+        borderRadius: Radius.sm,
+        borderWidth: StyleSheet.hairlineWidth,
+        paddingHorizontal: 14,
+        gap: 10,
+        marginBottom: 10,
     },
     searchInput: {
-        height: 48,
-        borderRadius: 12,
-        paddingHorizontal: 16,
+        flex: 1,
+        height: "100%",
+        fontFamily: Fonts.medium,
         fontSize: 16,
-        marginBottom: 16,
+        paddingVertical: 0,
         ...Platform.select({ android: { includeFontPadding: false } }),
+    },
+    listContent: {
+        paddingBottom: 8,
     },
     countryItem: {
         flexDirection: "row",
         alignItems: "center",
-        paddingVertical: 14,
+        minHeight: 56,
+        paddingVertical: 10,
         paddingHorizontal: 12,
-        borderRadius: 12,
-        marginBottom: 2,
+        borderRadius: Radius.sm,
+    },
+    separator: {
+        height: StyleSheet.hairlineWidth,
+        marginLeft: 56,
+        marginRight: 12,
+    },
+    flagBox: {
+        width: 32,
+        alignItems: "center",
+        marginRight: 12,
+    },
+    flag: {
+        fontSize: 24,
     },
     countryName: {
         flex: 1,
         fontSize: 16,
+    },
+    dialCode: {
+        marginLeft: 12,
+    },
+    checkSlot: {
+        width: 32,
+        alignItems: "flex-end",
     },
 });

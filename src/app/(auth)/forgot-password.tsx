@@ -4,13 +4,16 @@ import AppText from "@/components/AppText";
 import CountryPicker, { Country, DEFAULT_COUNTRY } from "@/components/CountryPicker";
 import OtpInput from "@/components/signup/OtpInput";
 import StepBackButton from "@/components/StepBackButton";
+import Card from "@/components/ui/Card";
+import HeroHeader from "@/components/ui/HeroHeader";
+import { Fonts } from "@/constants/fonts";
+import { Palette, Radius } from "@/constants/theme";
 import { useAppTheme } from "@/hooks/useAppTheme";
 import { authApi } from "@/lib/api";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Stack, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import {
-    Dimensions,
     Image,
     Pressable,
     StyleSheet,
@@ -20,12 +23,52 @@ import {
 import { KeyboardAwareScrollView } from "react-native-keyboard-aware-scroll-view";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-const { height } = Dimensions.get("window");
 const OTP_LENGTH = 6;
 const RESEND_TIMEOUT = 30;
 
 function stripDigits(val: string): string {
     return val.replace(/\D/g, "");
+}
+
+/** A red-tinted note under the heading, for a failed step. */
+function ErrorBanner({ message }: { message: string }) {
+    const theme = useAppTheme();
+    return (
+        <View style={[styles.errorBox, { backgroundColor: theme.dangerTint }]}>
+            <MaterialCommunityIcons
+                name="alert-circle"
+                size={18}
+                color={theme.dangerText}
+            />
+            <AppText variant="caption" color="dangerText" style={styles.errorText}>
+                {message}
+            </AppText>
+        </View>
+    );
+}
+
+/** How far the white card reaches up onto the blue band. */
+const BAND_OVERLAP = 40;
+
+/*
+| The app icon in a white circle on the blue band, in a faint see-through
+| ring. The icon has a white margin around its blue disc; the image is drawn
+| larger than the circle so the circle trims most of that margin.
+*/
+function AppIconBadge() {
+    const theme = useAppTheme();
+    return (
+        <View style={[styles.iconHalo, { backgroundColor: theme.headerButton }]}>
+            <View style={[styles.iconCircle, { backgroundColor: Palette.white }]}>
+                <Image
+                    source={require("@/assets/images/icon.png")}
+                    resizeMode="cover"
+                    accessibilityLabel="DollarTraq"
+                    style={styles.iconImage}
+                />
+            </View>
+        </View>
+    );
 }
 
 type Step = 1 | 2 | 3;
@@ -161,12 +204,13 @@ export default function ForgotPasswordScreen() {
     };
 
     return (
-        <View style={[styles.container, { backgroundColor: theme.card }]}>
+        <View style={[styles.container, { backgroundColor: theme.background }]}>
             {/*
               Past step 1 the arrow steps back, as Android's back button does, and the
               edge swipe is off: it left the reset and threw away what was typed.
             */}
             <Stack.Screen options={{ gestureEnabled: step === 1 }} />
+
             <KeyboardAwareScrollView
                 enableOnAndroid
                 extraScrollHeight={20}
@@ -175,64 +219,91 @@ export default function ForgotPasswordScreen() {
                 bounces={false}
                 contentContainerStyle={[
                     styles.scroll,
-                    { backgroundColor: theme.card },
+                    {
+                        backgroundColor: theme.background,
+                        paddingBottom: Math.max(insets.bottom + 24, 40),
+                    },
                 ]}>
+                {/*
+                  The blue band: the round app icon, then this step's heading in
+                  white. Past step 1 its top stays clear for the back button.
+                */}
+                <HeroHeader
+                    overlap={BAND_OVERLAP}
+                    bar={step > 1 ? <View style={styles.barSpace} /> : undefined}>
+                    <View style={styles.brand}>
+                        <AppIconBadge />
 
-                <View style={styles.header}>
-                    <View
-                        style={[
-                            styles.imageContainer,
-                            { paddingTop: insets.top },
-                        ]}>
-                        <Image
-                            source={require("@/assets/images/login.png")}
-                            style={{ width: "100%" }}
-                        />
+                        {step === 1 && (
+                            <>
+                                <AppText
+                                    variant="display"
+                                    style={[styles.heading, { color: theme.onHeader }]}>
+                                    Forgot password
+                                </AppText>
+                                <AppText
+                                    variant="body"
+                                    style={[
+                                        styles.subheading,
+                                        { color: theme.onHeaderMuted },
+                                    ]}>
+                                    Enter your registered phone number. We&apos;ll send
+                                    you a verification code.
+                                </AppText>
+                            </>
+                        )}
+
+                        {step === 2 && (
+                            <>
+                                <AppText
+                                    variant="display"
+                                    style={[styles.heading, { color: theme.onHeader }]}>
+                                    Enter OTP
+                                </AppText>
+                                <AppText
+                                    variant="body"
+                                    style={[
+                                        styles.subheading,
+                                        { color: theme.onHeaderMuted },
+                                    ]}>
+                                    A {OTP_LENGTH}-digit code was sent to{"\n"}
+                                    <AppText
+                                        variant="body"
+                                        style={[styles.strong, { color: theme.onHeader }]}>
+                                        {contact}
+                                    </AppText>
+                                </AppText>
+                            </>
+                        )}
+
+                        {step === 3 && (
+                            <>
+                                <AppText
+                                    variant="display"
+                                    style={[styles.heading, { color: theme.onHeader }]}>
+                                    New password
+                                </AppText>
+                                <AppText
+                                    variant="body"
+                                    style={[
+                                        styles.subheading,
+                                        { color: theme.onHeaderMuted },
+                                    ]}>
+                                    Create a strong password for your account.
+                                </AppText>
+                            </>
+                        )}
                     </View>
-                </View>
+                </HeroHeader>
 
-                <View
-                    style={[
-                        styles.card,
-                        {
-                            backgroundColor: theme.card,
-                            paddingBottom: Math.max(insets.bottom + 40, 40),
-                        },
-                    ]}>
-                   
-                    {errorMsg ? (
-                        <View
-                            style={[
-                                styles.errorBox,
-                                {
-                                    // A literal: theme.err is 8-digit hex, so appending an alpha gave an invalid colour.
-                                    backgroundColor: "#EF444420",
-                                    borderColor: theme.err,
-                                },
-                            ]}>
-                            <AppText variant="caption" color="err">
-                                {errorMsg}
-                            </AppText>
-                        </View>
-                    ) : null}
-
+                {/* The white card sitting half on the band, holding this step's form. */}
+                <Card style={styles.card} padding={20}>
                     {step === 1 && (
                         <>
-                            <AppText
-                                variant="title"
-                                style={[styles.cardTitle, { color: theme.text }]}>
-                                Forgot Password
-                            </AppText>
-                            <AppText
-                                variant="label1"
-                                color="secondaryText"
-                                style={styles.subtitle}>
-                                Enter your registered phone number. We&apos;ll send
-                                you a verification code.
-                            </AppText>
+                            {errorMsg ? <ErrorBanner message={errorMsg} /> : null}
 
                             <AppInput
-                                label="PHONE NUMBER"
+                                label="Phone number"
                                 placeholder="Enter phone number"
                                 keyboardType="phone-pad"
                                 autoComplete="tel"
@@ -247,31 +318,33 @@ export default function ForgotPasswordScreen() {
                                 }}
                                 containerStyle={styles.field}
                                 leftIcon={
-                                    <View
-                                        style={{
-                                            flexDirection: "row",
-                                            alignItems: "center",
-                                        }}>
+                                    <View style={styles.countryRow}>
                                         <Pressable
                                             style={styles.countryPickerTrigger}
                                             onPress={() =>
                                                 setPickerVisible(true)
                                             }
                                             hitSlop={8}>
-                                            <AppText variant="label1">
+                                            <AppText style={styles.flag}>
                                                 {selectedCountry.flag}
                                             </AppText>
                                             <AppText
-                                                variant="label1"
-                                                style={{ color: theme.text }}>
+                                                variant="label"
+                                                style={styles.dialCode}>
                                                 {selectedCountry.dialCode}
                                             </AppText>
                                             <MaterialCommunityIcons
                                                 name="chevron-down"
-                                                color={theme.text}
+                                                size={18}
+                                                color={theme.secondaryText}
                                             />
                                         </Pressable>
-                                        <View style={styles.divider} />
+                                        <View
+                                            style={[
+                                                styles.divider,
+                                                { backgroundColor: theme.border },
+                                            ]}
+                                        />
                                     </View>
                                 }
                             />
@@ -288,20 +361,7 @@ export default function ForgotPasswordScreen() {
 
                     {step === 2 && (
                         <>
-                            <AppText
-                                variant="title"
-                                style={[styles.cardTitle, { color: theme.text }]}>
-                                Enter OTP
-                            </AppText>
-                            <AppText
-                                variant="label1"
-                                color="secondaryText"
-                                style={styles.subtitle}>
-                                A {OTP_LENGTH}-digit code was sent to{"\n"}
-                                <AppText variant="label1" color="primaryButton">
-                                    {contact}
-                                </AppText>
-                            </AppText>
+                            {errorMsg ? <ErrorBanner message={errorMsg} /> : null}
 
                             <View style={styles.otpWrapper}>
                                 <OtpInput
@@ -320,17 +380,29 @@ export default function ForgotPasswordScreen() {
                                 <AppText variant="label1" color="secondaryText">
                                     Didn&apos;t receive the code?{" "}
                                 </AppText>
+                                {/* A small pill: blue once a new code can be sent. */}
                                 <Pressable
                                     onPress={handleResend}
                                     disabled={resendTimer > 0 || loading}
-                                    hitSlop={8}>
+                                    hitSlop={8}
+                                    style={({ pressed }) => [
+                                        styles.resendPill,
+                                        {
+                                            backgroundColor:
+                                                resendTimer > 0
+                                                    ? theme.cardSecondary
+                                                    : theme.accentTint,
+                                            opacity: pressed ? 0.7 : 1,
+                                        },
+                                    ]}>
                                     <AppText
-                                        variant="label1"
+                                        variant="caption"
                                         color={
                                             resendTimer > 0
                                                 ? "secondaryText"
-                                                : "primaryButton"
-                                        }>
+                                                : "accentText"
+                                        }
+                                        style={styles.resendText}>
                                         {resendTimer > 0
                                             ? `Resend in ${resendTimer}s`
                                             : "Resend"}
@@ -350,20 +422,10 @@ export default function ForgotPasswordScreen() {
 
                     {step === 3 && (
                         <>
-                            <AppText
-                                variant="title"
-                                style={[styles.cardTitle, { color: theme.text }]}>
-                                New Password
-                            </AppText>
-                            <AppText
-                                variant="label1"
-                                color="secondaryText"
-                                style={styles.subtitle}>
-                                Create a strong password for your account.
-                            </AppText>
+                            {errorMsg ? <ErrorBanner message={errorMsg} /> : null}
 
                             <AppInput
-                                label="NEW PASSWORD"
+                                label="New password"
                                 placeholder="Enter new password"
                                 secureTextEntry={!showNew}
                                 returnKeyType="next"
@@ -381,9 +443,7 @@ export default function ForgotPasswordScreen() {
                                     <Pressable
                                         onPress={() => setShowNew((v) => !v)}
                                         hitSlop={10}>
-                                        <AppText
-                                            variant="caption"
-                                            color="secondaryText">
+                                        <AppText variant="label" color="accentText">
                                             {showNew ? "Hide" : "Show"}
                                         </AppText>
                                     </Pressable>
@@ -392,7 +452,7 @@ export default function ForgotPasswordScreen() {
 
                             <AppInput
                                 ref={confirmRef}
-                                label="CONFIRM PASSWORD"
+                                label="Confirm password"
                                 placeholder="Re-enter new password"
                                 secureTextEntry={!showConfirm}
                                 returnKeyType="done"
@@ -409,9 +469,7 @@ export default function ForgotPasswordScreen() {
                                             setShowConfirm((v) => !v)
                                         }
                                         hitSlop={10}>
-                                        <AppText
-                                            variant="caption"
-                                            color="secondaryText">
+                                        <AppText variant="label" color="accentText">
                                             {showConfirm ? "Hide" : "Show"}
                                         </AppText>
                                     </Pressable>
@@ -419,7 +477,7 @@ export default function ForgotPasswordScreen() {
                             />
 
                             <AppButton
-                                title="Reset Password"
+                                title="Reset password"
                                 onPress={handleResetPassword}
                                 loading={loading}
                                 disabled={!passwordsMatch || loading}
@@ -427,7 +485,7 @@ export default function ForgotPasswordScreen() {
                             />
                         </>
                     )}
-                </View>
+                </Card>
             </KeyboardAwareScrollView>
 
             {step > 1 && <StepBackButton onPress={goBack} />}
@@ -444,74 +502,104 @@ export default function ForgotPasswordScreen() {
 
 const styles = StyleSheet.create({
     container: { flex: 1 },
-    scroll: { flexGrow: 1 },
-    header: { paddingBottom: 32 },
-    backButton: {
-        position: "absolute",
-        left: 20,
-        zIndex: 10,
-        padding: 8,
+    scroll: {
+        flexGrow: 1,
     },
-    imageContainer: {
-        height: height * 0.35,
-        justifyContent: "center",
+    /** Keeps the band's top clear for the floating back button. */
+    barSpace: {
+        height: 40,
+    },
+    brand: {
+        paddingHorizontal: 20,
+        paddingTop: 20,
+    },
+    iconHalo: {
+        width: 86,
+        height: 86,
+        borderRadius: 43,
         alignItems: "center",
+        justifyContent: "center",
+    },
+    iconCircle: {
+        width: 72,
+        height: 72,
+        borderRadius: 36,
+        overflow: "hidden",
+    },
+    iconImage: {
+        position: "absolute",
+        top: -14,
+        left: -14,
+        width: 100,
+        height: 100,
+    },
+    heading: {
+        marginTop: 18,
+    },
+    subheading: {
+        marginTop: 4,
+    },
+    strong: {
+        fontFamily: Fonts.semiBold,
     },
     card: {
-        flex: 1,
-        width: "100%",
-        borderTopLeftRadius: 32,
-        borderTopRightRadius: 32,
-           borderWidth:1,
-        borderBottomWidth:0,
-        borderColor:"#B4B4B4",
-        paddingHorizontal: 28,
-        paddingTop: 32,
-        marginTop: -32,
-    },
-    stepBadge: {
-        alignSelf: "center",
-        paddingVertical: 8,
-        paddingHorizontal: 24,
-        borderRadius: 24,
-        marginBottom: 20,
+        marginHorizontal: 16,
+        marginTop: -BAND_OVERLAP,
     },
     errorBox: {
-        borderRadius: 10,
-        borderWidth: 1,
-        padding: 12,
+        flexDirection: "row",
+        alignItems: "flex-start",
+        gap: 10,
+        borderRadius: Radius.sm,
+        paddingVertical: 12,
+        paddingHorizontal: 14,
         marginBottom: 16,
     },
-    cardTitle: {
-        textAlign: "center",
-        marginBottom: 8,
+    errorText: {
+        flex: 1,
     },
-    subtitle: {
-        textAlign: "center",
-        marginBottom: 32,
-        paddingHorizontal: 10,
+    field: { marginBottom: 16 },
+    countryRow: {
+        flexDirection: "row",
+        alignItems: "center",
     },
-    field: { marginBottom: 20 },
     countryPickerTrigger: {
         flexDirection: "row",
         alignItems: "center",
         gap: 6,
     },
+    flag: {
+        fontSize: 20,
+    },
+    dialCode: {
+        fontFamily: Fonts.semiBold,
+        fontSize: 17,
+    },
     divider: {
         width: 1,
         height: 24,
-        backgroundColor: "#D1D5DB",
-        marginHorizontal: 12,
+        marginLeft: 12,
+        marginRight: 2,
     },
     primaryButton: {
-        borderRadius: 16,
-        marginBottom: 12,
+        marginTop: 4,
     },
-    otpWrapper: { marginBottom: 24 },
+    otpWrapper: { marginBottom: 16 },
     resendRow: {
         flexDirection: "row",
+        flexWrap: "wrap",
+        alignItems: "center",
+        gap: 4,
+        marginBottom: 16,
+    },
+    resendPill: {
+        height: 36,
+        paddingHorizontal: 14,
+        borderRadius: Radius.pill,
         justifyContent: "center",
         alignItems: "center",
-        marginBottom: 32,
+    },
+    resendText: {
+        fontFamily: Fonts.semiBold,
     },
 });
