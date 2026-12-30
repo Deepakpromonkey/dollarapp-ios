@@ -9,7 +9,7 @@ import React, {
     useRef,
     useState,
 } from "react";
-import { Alert } from "react-native";
+import { Alert, AppState } from "react-native";
 import { OneSignal } from 'react-native-onesignal';
 
 import {
@@ -182,26 +182,89 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const signingOutRef = useRef(false);
     const signOutRef = useRef<Promise<void> | null>(null);
 
+    /*
+    | Restore the saved login at launch.
+    |
+    | A keychain that cannot be read is not a driver who is signed out. iOS
+    | starts the app in the background, with the phone locked, to deliver a
+    | location or a notification, and a login saved by a build before 1.6.1
+    | cannot be read until the phone is unlocked. That error used to delete the
+    | login (and switch pushes off), so the driver found the login screen the
+    | next time they opened the app, with nothing on the server to say why.
+    | Now nothing is deleted: the launch waits, and reads again when the app
+    | comes on screen. A read that keeps failing on screen gives up to the
+    | login screen after a few tries, still without deleting anything.
+    */
     useEffect(() => {
-        async function bootstrap() {
+        let done = false;
+        let reading = false;
+        let failuresOnScreen = 0;
+        let retryTimer: ReturnType<typeof setTimeout> | null = null;
+
+        /** False when the keychain could not be read, so the launch has to wait. */
+        async function restore(): Promise<boolean> {
+            let token: string | null;
+            let stored: StoredDriver | null = null;
             try {
-                const token = await getAccessToken();
-                if (token) {
-                    const stored = await getStoredDriver();
-                    if (stored) {
-                        applyUser(mapDriver(stored));
-                    } else {
-                        await clearSession();
-                    }
+                token = await getAccessToken();
+                if (token) stored = await getStoredDriver();
+            } catch (err) {
+                console.warn("[Auth] The saved login cannot be read yet:", err);
+                return false;
+            }
+
+            if (done) return true;
+            if (token && stored) {
+                applyUser(mapDriver(stored));
+            } else if (token) {
+                // A token without its driver cannot be used; the next login replaces both.
+                await clearSession().catch(() => {});
+            }
+            return true;
+        }
+
+        function settle() {
+            done = true;
+            subscription.remove();
+            if (retryTimer) clearTimeout(retryTimer);
+            setIsLoading(false);
+        }
+
+        async function attempt() {
+            if (done || reading) return;
+            reading = true;
+            try {
+                if (await restore()) {
+                    if (!done) settle();
+                    return;
                 }
-            } catch {
-                await clearSession();
+                // Off screen: the "active" listener below reads again once the driver opens the app.
+                if (done || AppState.currentState !== "active") return;
+
+                failuresOnScreen += 1;
+                if (failuresOnScreen >= 3) {
+                    settle();
+                    return;
+                }
+                retryTimer = setTimeout(() => {
+                    retryTimer = null;
+                    void attempt();
+                }, 1000);
             } finally {
-                setIsLoading(false);
+                reading = false;
             }
         }
 
-        bootstrap();
+        const subscription = AppState.addEventListener("change", (state) => {
+            if (state === "active") void attempt();
+        });
+        void attempt();
+
+        return () => {
+            done = true;
+            subscription.remove();
+            if (retryTimer) clearTimeout(retryTimer);
+        };
     }, [applyUser]);
 
     useEffect(() => {

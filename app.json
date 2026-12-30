@@ -3,7 +3,15 @@
     "name": "DollarTraq",
     "slug": "DollarTraq",
     "owner": "promonkey-dev",
-    "version": "1.6.0",
+    "version": "1.6.1",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/d6721e04-7229-4e5a-84a6-55ede803b5df",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    },
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "dollartraq",

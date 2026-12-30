@@ -18,6 +18,7 @@ import {
     type ProfileRowData,
     type ProfileTileData,
 } from "@/data/profileData";
+import { useThemeContext } from "@/context/ThemeContext";
 import { useAppTheme } from "@/hooks/useAppTheme";
 import { useDriverProfile } from "@/hooks/useDriverProfile";
 import { useLivenessVerification } from "@/hooks/useLivenessVerification";
@@ -26,6 +27,7 @@ import { useShipments } from "@/hooks/useShipments";
 import type { Shipment } from "@/types/shipment";
 import { driverApi, type LivenessStatus } from "@/lib/api";
 import { onInvalidate } from "@/lib/invalidate";
+import { appVersionLabel } from "@/utils/appVersion";
 import { livenessBadge, resolveLiveness } from "@/utils/liveness";
 import { openExternalLink } from "@/utils/openExternalLink";
 import { cityState, destinationStop, originStop, stopAppointment, stopTitle } from "@/utils/stops";
@@ -62,6 +64,8 @@ interface CompleteProfileExtras {
 
 export default function ProfileScreen() {
     const theme = useAppTheme();
+    // The status bar icons follow the theme: forced dark, they vanished on the dark theme.
+    const { isDark } = useThemeContext();
     const { user, logout, updateDriver } = useAuth();
 
     const {
@@ -428,7 +432,7 @@ export default function ProfileScreen() {
         <SafeAreaView
             edges={["top"]}
             style={[styles.screen, { backgroundColor: theme.card }]}>
-            <StatusBar backgroundColor={theme.card} barStyle="dark-content" />
+            <StatusBar backgroundColor={theme.card} barStyle={isDark ? "light-content" : "dark-content"} />
             <View style={[styles.inner, { backgroundColor: theme.background }]}>
                 <AppHeader appName="DollarTraq" />
 
@@ -555,6 +559,10 @@ export default function ProfileScreen() {
                         />
                     ))}
 
+                    <AppText variant="caption" style={[styles.versionLine, { color: theme.secondaryText }]}>
+                        {appVersionLabel()}
+                    </AppText>
+
                     <View style={styles.bottomPad} />
                 </ScrollView>
 
@@ -631,6 +639,7 @@ const styles = StyleSheet.create({
         paddingRight: 4,
     },
     bottomPad: { height: 16 },
+    versionLine: { textAlign: "center", marginTop: 8 },
     loaderCard: {
         borderRadius: 16,
         padding: 24,

@@ -5,6 +5,7 @@ import RetryNotice from "@/components/loads/RetryNotice";
 import ShipmentCard from "@/components/loads/ShipmentCard";
 import PageHeader from "@/components/PageHeader";
 import SectionHeader from "@/components/SectionHeader";
+import { useThemeContext } from "@/context/ThemeContext";
 import { useAppTheme } from "@/hooks/useAppTheme";
 import { useRefreshOnFocusAndForeground } from "@/hooks/useRefreshOnFocusAndForeground";
 import { useShipments } from "@/hooks/useShipments";
@@ -25,6 +26,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function LoadsScreen() {
     const theme = useAppTheme();
+    // The status bar icons follow the theme: forced dark, they vanished on the dark theme.
+    const { isDark } = useThemeContext();
     const [drawerOpen, setDrawerOpen] = useState(false);
     const { active, upcoming, past, loading, error, refresh } = useShipments();
     const [pulling, setPulling] = useState(false);
@@ -92,7 +95,7 @@ export default function LoadsScreen() {
                 style={[styles.container, { backgroundColor: theme.card }]}>
                 <StatusBar
                     backgroundColor={theme.card}
-                    barStyle="dark-content"
+                    barStyle={isDark ? "light-content" : "dark-content"}
                 />
                 <View
                     style={[

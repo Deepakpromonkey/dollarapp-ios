@@ -59,3 +59,22 @@ export async function ensureForegroundLocation(): Promise<LocationAccess> {
   const requested = await Location.requestForegroundPermissionsAsync().catch(() => null);
   return requested?.granted ? "ok" : "denied";
 }
+
+/*
+| Whether iOS gives this app the phone's exact position.
+|
+| A driver can switch off "Precise Location" for the app, and the approximate
+| position iOS gives instead can be a few kilometres off. Arrival is checked
+| against a 500 m circle, so with it every "Mark arrival" came back "too far
+| away", at the dock itself. Only the driver can switch it back on, in
+| Settings, so nothing is asked here (the Android app's ensurePreciseLocation
+| can ask). Unknown is not "approximate": the driver is never blocked on a
+| reading that could not be taken.
+*/
+export async function hasPreciseLocation(): Promise<boolean> {
+  const current = await Location.getForegroundPermissionsAsync().catch(() => null);
+  return current?.ios?.accuracy !== "reduced";
+}
+
+export const PRECISE_LOCATION_MESSAGE =
+  'DollarTraq needs your exact location to mark your arrival. In Settings, tap Location and turn on "Precise Location".';

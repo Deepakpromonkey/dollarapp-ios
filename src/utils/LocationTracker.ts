@@ -20,6 +20,7 @@ import {
   syncLocationHealth,
 } from "./locationHealth";
 import { getPositionWithin } from "./currentPosition";
+import { invalidate } from "@/lib/invalidate";
 
 /*
 | Background position reporting for an active load.
@@ -77,7 +78,31 @@ function serialize<T>(operation: () => Promise<T>): Promise<T> {
 /* Queue                                                               */
 /* ------------------------------------------------------------------ */
 
-async function readQueue(): Promise<LocationPing[]> {
+/*
+| Queued pings remember their load. A load stopped without signal kept its
+| pings for later, and they went out under the next load's uuid: dropped as
+| older than its tracking, or, on the ping that started it, the last load's
+| road drawn on the new load's map. Pings queued before the tag existed (by
+| 1.6.0) are taken as the active load's, as they always were. The tag never
+| reaches the server.
+*/
+type QueuedPing = LocationPing & { shipment_uuid?: string };
+
+/** The queued pings that belong to this load; another load's are left out. */
+function queuedFor(queue: QueuedPing[], shipmentUuid: string): QueuedPing[] {
+  return queue.filter((ping) => !ping.shipment_uuid || ping.shipment_uuid === shipmentUuid);
+}
+
+/** The pings as the server takes them, without the phone's own tag. */
+function withoutLoad(queue: QueuedPing[]): LocationPing[] {
+  return queue.map((ping) => {
+    const sent = { ...ping };
+    delete sent.shipment_uuid;
+    return sent;
+  });
+}
+
+async function readQueue(): Promise<QueuedPing[]> {
   try {
     const raw = await AsyncStorage.getItem(KEYS.QUEUE);
     if (!raw) return [];
@@ -91,26 +116,47 @@ async function readQueue(): Promise<LocationPing[]> {
   }
 }
 
-async function writeQueue(queue: LocationPing[]): Promise<void> {
+async function writeQueue(queue: QueuedPing[]): Promise<void> {
   await AsyncStorage.setItem(KEYS.QUEUE, JSON.stringify(queue));
 }
 
-async function enqueuePing(ping: LocationPing): Promise<LocationPing[]> {
-  const queue = await readQueue();
-  queue.push(ping);
+/*
+| Adding a ping and taking the delivered ones off the front are each a read
+| then a write. When both ran at once (a fix arriving just as the app came on
+| screen and sent the queue), the later write put back a queue without the
+| other's change: a new ping lost, or delivered ones sent again. Held only for
+| the two storage calls, never across a request, so a ping is still stored the
+| moment it arrives.
+*/
+let queueEdit: Promise<unknown> = Promise.resolve();
 
-  // Drop from the front: the newest positions are the ones a broker is looking at.
-  const trimmed =
-    queue.length > MAX_QUEUED_PINGS ? queue.slice(queue.length - MAX_QUEUED_PINGS) : queue;
+function editQueue<T>(edit: () => Promise<T>): Promise<T> {
+  const result = queueEdit.then(edit, edit);
+  queueEdit = result.then(
+    () => undefined,
+    () => undefined,
+  );
+  return result;
+}
 
-  if (trimmed.length < queue.length) {
-    console.warn(
-      `[DollarTraq Tracker] Queue full — dropped ${queue.length - trimmed.length} oldest ping(s).`,
-    );
-  }
+function enqueuePing(ping: LocationPing, shipmentUuid: string): Promise<QueuedPing[]> {
+  return editQueue(async () => {
+    const queue = await readQueue();
+    queue.push({ ...ping, shipment_uuid: shipmentUuid });
 
-  await writeQueue(trimmed);
-  return trimmed;
+    // Drop from the front: the newest positions are the ones a broker is looking at.
+    const trimmed =
+      queue.length > MAX_QUEUED_PINGS ? queue.slice(queue.length - MAX_QUEUED_PINGS) : queue;
+
+    if (trimmed.length < queue.length) {
+      console.warn(
+        `[DollarTraq Tracker] Queue full — dropped ${queue.length - trimmed.length} oldest ping(s).`,
+      );
+    }
+
+    await writeQueue(trimmed);
+    return trimmed;
+  });
 }
 
 interface FlushResult {
@@ -120,6 +166,41 @@ interface FlushResult {
   body: unknown;
 }
 
+/*
+| One flush at a time. Two at once (the background task, and the app coming on
+| screen) both sent the same queue, and the second to be answered trimmed the
+| same count off the front of the queue again, deleting a ping queued while
+| the two were in flight.
+*/
+let flushChain: Promise<unknown> = Promise.resolve();
+
+function flushQueue(shipmentUuid: string): Promise<FlushResult> {
+  const result = flushChain.then(
+    () => flushQueueNow(shipmentUuid),
+    () => flushQueueNow(shipmentUuid),
+  );
+  flushChain = result.then(
+    () => undefined,
+    () => undefined,
+  );
+  return result;
+}
+
+/*
+| The server's word that this load is over for this phone: cancelled, given to
+| another driver, or deleted. Tracking stops only on an answer that says so in
+| as many words (`stop_tracking: true`). A bare refusal is not enough:
+| "tracking has not started yet" is a 403 as well, for a load that must go on
+| reporting. A server that never sends the flag changes nothing here.
+*/
+function saysStopTracking(body: unknown): boolean {
+  return (
+    typeof body === "object" &&
+    body !== null &&
+    (body as { stop_tracking?: unknown }).stop_tracking === true
+  );
+}
+
 /**
  * Send everything queued for one shipment.
  *
@@ -127,24 +208,41 @@ interface FlushResult {
  * intact for the next attempt; a 403 clears it because the server is telling us
  * these pings will never be accepted and retrying forever is pointless.
  */
-async function flushQueue(shipmentUuid: string): Promise<FlushResult> {
-  const queue = await readQueue();
+async function flushQueueNow(shipmentUuid: string): Promise<FlushResult> {
+  const queue = queuedFor(await readQueue(), shipmentUuid);
   if (queue.length === 0) return { delivered: true, body: null };
 
   try {
     const result = await authedPost(LOCATION_PING_URL, {
       shipment_uuid: shipmentUuid,
-      locations: queue,
+      locations: withoutLoad(queue),
     });
 
     if (result.ok) {
-      // Re-read rather than remove: the background task may have appended a
-      // ping while this request was in flight, and that one has not been sent.
-      const current = await readQueue();
-      await writeQueue(current.slice(queue.length));
+      /*
+      | Re-read rather than remove: the background task may have appended a
+      | ping while this request was in flight, and that one has not been sent.
+      | Another load's leftovers go as well: nothing sends them under their own
+      | load any more, and they must never go under this one.
+      */
+      await editQueue(async () => {
+        const current = await readQueue();
+        await writeQueue(queuedFor(current, shipmentUuid).slice(queue.length));
+      });
 
       console.log(`[DollarTraq Tracker] Delivered ${queue.length} ping(s).`);
       return { delivered: true, body: result.body };
+    }
+
+    if (saysStopTracking(result.body)) {
+      console.warn(
+        `[DollarTraq Tracker] The server says this load is over (${result.status}). Stopping tracking.`,
+      );
+      await AsyncStorage.removeItem(KEYS.QUEUE);
+      // Not awaited: flushes also run inside the chain (a stop, a load switch),
+      // and the stop queues behind whatever is running there.
+      stopTrackingLoad(shipmentUuid).catch(() => {});
+      return { delivered: false, body: result.body };
     }
 
     // 403: no longer this driver's load. 404: the load is gone. Neither will ever take them.
@@ -367,7 +465,7 @@ TaskManager.defineTask(LOCATION_TASK_NAME, async ({ data, error }) => {
     | a response that arrived with an unreadable body cleared the queue and then
     | re-added the same ping from the catch, sending it twice.
     */
-    await enqueuePing(ping);
+    await enqueuePing(ping, shipmentUuid);
 
     const { delivered, body } = await flushQueue(shipmentUuid);
     if (delivered) await adoptIntervalFrom(body, shipmentUuid);
@@ -424,7 +522,11 @@ export const startLocationTracking = async (
 
     // Nothing to do only when the load *and* the rate both already match. The
     // old guard checked the load alone, which is why interval changes stuck.
-    if (running && activeUuid === shipmentUuid && applied === interval) return true;
+    if (running && activeUuid === shipmentUuid && applied === interval) {
+      // Not awaited: a send can take its whole timeout, and the chain must not wait on it.
+      sendQueuedPings(shipmentUuid).catch(() => {});
+      return true;
+    }
 
     /*
     | Switching loads: drain what is still queued while the old uuid is the one
@@ -492,6 +594,21 @@ export const startLocationTracking = async (
     return true;
   });
 
+/*
+| Send what is queued for the load being tracked, now.
+|
+| With tracking already running, opening the app or signing in sent nothing:
+| pings held back while the phone was locked or out of signal waited for the
+| OS's next wake-up, up to a whole interval after the driver came back, and a
+| wake-up landing after the phone was locked again held them back once more.
+*/
+async function sendQueuedPings(shipmentUuid: string): Promise<void> {
+  if ((await AsyncStorage.getItem(KEYS.ACTIVE_SHIPMENT)) !== shipmentUuid) return;
+
+  const { delivered, body } = await flushQueue(shipmentUuid);
+  if (delivered) await adoptIntervalFrom(body, shipmentUuid);
+}
+
 async function sendFirstPing(shipmentUuid: string): Promise<void> {
   const body = await sendImmediatePing(shipmentUuid);
   if (body) await adoptIntervalFrom(body, shipmentUuid);
@@ -523,17 +640,20 @@ async function sendImmediatePing(
 
   const health = await inspectLocationHealth();
 
-  await enqueuePing({
-    lat: location.coords.latitude,
-    lng: location.coords.longitude,
-    accuracy: location.coords.accuracy,
-    speed: location.coords.speed,
-    heading: location.coords.heading,
-    device_timestamp: flare ? Date.now() : location.timestamp || Date.now(),
-    is_mocked: location.mocked ?? false,
-    bg_permission: health.backgroundGranted,
-    services_enabled: health.servicesEnabled,
-  });
+  await enqueuePing(
+    {
+      lat: location.coords.latitude,
+      lng: location.coords.longitude,
+      accuracy: location.coords.accuracy,
+      speed: location.coords.speed,
+      heading: location.coords.heading,
+      device_timestamp: flare ? Date.now() : location.timestamp || Date.now(),
+      is_mocked: location.mocked ?? false,
+      bg_permission: health.backgroundGranted,
+      services_enabled: health.servicesEnabled,
+    },
+    shipmentUuid,
+  );
 
   if ((await AsyncStorage.getItem(KEYS.ACTIVE_SHIPMENT)) === shipmentUuid) {
     await AsyncStorage.setItem(KEYS.LAST_PING_ATTEMPT, Date.now().toString());
@@ -543,41 +663,60 @@ async function sendImmediatePing(
   return delivered ? body : null;
 }
 
-/**
- * Stop tracking and clean up.
- *
- * Queued pings are flushed first and kept if that fails, so finishing a load
- * inside a dead zone does not throw away the last stretch of the trail.
- */
-export const stopLocationTracking = async (): Promise<void> =>
-  serialize(async () => {
-    console.log("[DollarTraq Tracker] Stopping.");
+/*
+| The stop itself. Runs only on the chain, through the two functions below.
+|
+| Queued pings are flushed first. One that cannot be delivered stays queued
+| under its own load's tag, so it never goes out with the next load's.
+*/
+async function stopNow(): Promise<void> {
+  console.log("[DollarTraq Tracker] Stopping.");
 
-    const running = await Location.hasStartedLocationUpdatesAsync(LOCATION_TASK_NAME).catch(
-      () => false,
+  const running = await Location.hasStartedLocationUpdatesAsync(LOCATION_TASK_NAME).catch(
+    () => false,
+  );
+  if (running) {
+    await Location.stopLocationUpdatesAsync(LOCATION_TASK_NAME).catch((err) =>
+      console.warn("[DollarTraq Tracker] Could not stop updates:", err),
     );
-    if (running) {
-      await Location.stopLocationUpdatesAsync(LOCATION_TASK_NAME).catch((err) =>
-        console.warn("[DollarTraq Tracker] Could not stop updates:", err),
-      );
-    }
+  }
 
-    const shipmentUuid = await AsyncStorage.getItem(KEYS.ACTIVE_SHIPMENT);
-    const flushed = shipmentUuid ? (await flushQueue(shipmentUuid)).delivered : true;
+  const shipmentUuid = await AsyncStorage.getItem(KEYS.ACTIVE_SHIPMENT);
+  const flushed = shipmentUuid ? (await flushQueue(shipmentUuid)).delivered : true;
 
-    await AsyncStorage.multiRemove([
-      KEYS.ACTIVE_SHIPMENT,
-      KEYS.DESIRED_INTERVAL,
-      KEYS.APPLIED_INTERVAL,
-      KEYS.WAKE_STAMP,
-      KEYS.LAST_PING_ATTEMPT,
-    ]);
-    await resetHealthReporting();
+  await AsyncStorage.multiRemove([
+    KEYS.ACTIVE_SHIPMENT,
+    KEYS.DESIRED_INTERVAL,
+    KEYS.APPLIED_INTERVAL,
+    KEYS.WAKE_STAMP,
+    KEYS.LAST_PING_ATTEMPT,
+  ]);
+  await resetHealthReporting();
 
-    console.log(
-      `[DollarTraq Tracker] Stopped. Queue ${flushed ? "flushed" : "retained for retry"}.`,
-    );
+  console.log(
+    `[DollarTraq Tracker] Stopped. ${flushed ? "Queue flushed." : "Undelivered pings kept, tagged to their load."}`,
+  );
+}
+
+/** Stop tracking and clean up. */
+export const stopLocationTracking = async (): Promise<void> => serialize(stopNow);
+
+/*
+| Stops tracking one load, after the server said it is over, and only that
+| load: by the time the answer lands, the driver may have started another one,
+| which must keep reporting. This works with the app closed too, so the phone
+| stops reporting a load the driver no longer has. Lists on screen are
+| refreshed, so the Trip tab does not start it again.
+*/
+function stopTrackingLoad(shipmentUuid: string): Promise<void> {
+  return serialize(async () => {
+    if ((await AsyncStorage.getItem(KEYS.ACTIVE_SHIPMENT)) !== shipmentUuid) return;
+    // Nothing queued for it can be delivered any more; stopNow would only try.
+    await AsyncStorage.removeItem(KEYS.QUEUE);
+    await stopNow();
+    invalidate("shipments", "trip");
   });
+}
 
 /**
  * Re-register updates if the OS has stopped delivering them.
@@ -603,7 +742,10 @@ export const ensureTrackingRunning = async (
   const desired = clampInterval(intervalSeconds ?? (await getDesiredInterval()));
   const activeUuid = await AsyncStorage.getItem(KEYS.ACTIVE_SHIPMENT);
 
-  if (running && applied === desired && activeUuid === shipmentUuid) return true;
+  if (running && applied === desired && activeUuid === shipmentUuid) {
+    sendQueuedPings(shipmentUuid).catch(() => {});
+    return true;
+  }
 
   return startLocationTracking(shipmentUuid, desired);
 };

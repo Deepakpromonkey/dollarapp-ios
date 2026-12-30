@@ -23,6 +23,9 @@ export type NotificationType =
     | "gps_lost"
     | "tracking_disabled"
     | "stop_arrival"
+    | "arrival_reminder"
+    | "equipment_reminder"
+    | "finish_reminder"
     | "identity_verified"
     | "identity_declined";
 

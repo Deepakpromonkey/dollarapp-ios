@@ -135,12 +135,28 @@ axiosInstance.interceptors.response.use(
 
     const status = error.response?.status ?? 0;
     const body = error.response?.data;
+
+    /*
+    | The server's own words are kept: they are written for the driver. Without
+    | them the driver used to see axios's, "Network Error" or "timeout of
+    | 120000ms exceeded" at a dock on one bar, or "Request failed with status
+    | code 502" from a proxy, and Laravel's bare "Server Error" means no more.
+    | The status is untouched, so callers that tell these cases apart still can.
+    */
+    const serverMessage = (body as Record<string, unknown> | undefined)?.message;
+    const ownWords =
+      typeof serverMessage === "string" && serverMessage && serverMessage !== "Server Error"
+        ? serverMessage
+        : null;
     const message =
       status === 413
         ? "Images are too large. Please try again."
-        : ((body as Record<string, string>)?.message ??
-          error.message ??
-          `Request failed with status ${status}`);
+        : (ownWords ??
+          (status === 0
+            ? "Can't reach DollarTraq. Check your signal and try again."
+            : status >= 500
+              ? "Something went wrong on our side. Try again in a minute."
+              : (error.message ?? `Request failed with status ${status}`)));
 
     return Promise.reject(new ApiError(status, message, body));
   },
@@ -179,46 +195,28 @@ export const api = {
     formData: FormData,
     config?: AppRequestConfig,
   ): Promise<ApiResponse<T>> {
-    try {
-      const url = `${BASE_URL}${path}`;
+    /*
+    | Nothing here is logged: a form carries the driver's password at sign-up,
+    | OTPs and names at delivery, and a failed request's config carries the
+    | bearer token. Console output can end up in the phone's system log,
+    | readable off the phone. Errors reach the caller through the interceptor.
+    */
+    const response = await axiosInstance.post<T>(path, formData, {
+      /*
+      | Photos over a weak signal need longer than the 15 s that suits
+      | ordinary requests. Cut off at 15 s, a delivery photo the server had
+      | in fact received came back as "Network Error".
+      */
+      timeout: 120_000,
+      ...config,
+      headers: {
+        ...(config?.headers ?? {}),
+        "Content-Type": "multipart/form-data",
+      },
+      transformRequest: [(data) => data],
+    });
 
-      console.log("=== API.UPLOAD TRIGGERED ===");
-      console.log("Target URL:", url);
-      console.log("============================");
-
-      const response = await axiosInstance.post<T>(path, formData, {
-        /*
-        | Photos over a weak signal need longer than the 15 s that suits
-        | ordinary requests. Cut off at 15 s, a delivery photo the server had
-        | in fact received came back as "Network Error".
-        */
-        timeout: 120_000,
-        ...config,
-        headers: {
-          ...(config?.headers ?? {}),
-          "Content-Type": "multipart/form-data",
-        },
-        transformRequest: [(data) => data],
-      });
-
-      console.log("=== UPLOAD SUCCESS ===", response.status);
-      return { data: response.data, status: response.status, ok: true };
-    } catch (error: any) {
-      console.log("=== RAW AXIOS NETWORK ERROR ===");
-      console.log("Error Name:", error.name);
-      console.log("Error Message:", error.message);
-      console.log("Axios Code:", error.code); // This is usually the real culprit (e.g., ERR_NETWORK)
-      console.log("Has Response?", !!error.response);
-      if (error.response) {
-        console.log("Response Status:", error.response.status);
-        console.log("Response Data:", error.response.data);
-      } else {
-        console.log("Raw Error Object:", error);
-      }
-      console.log("===============================");
-
-      throw error; // Let the interceptor handle it after we log it
-    }
+    return { data: response.data, status: response.status, ok: true };
   },
 
   instance: axiosInstance,

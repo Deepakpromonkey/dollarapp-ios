@@ -146,6 +146,10 @@ export function openNotificationTarget(data: NotificationData): void {
         case "gps_lost":
         case "tracking_disabled":
         case "stop_arrival":
+        // The server's journey nudges: each names the step the Trip tab holds.
+        case "arrival_reminder":
+        case "equipment_reminder":
+        case "finish_reminder":
             invalidate("trip");
             goToTab("trip");
             return;

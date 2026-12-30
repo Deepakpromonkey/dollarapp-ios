@@ -27,14 +27,15 @@ export default function CompleteDeliveryFormScreen() {
     const theme = useAppTheme();
     const { uuid } = useLocalSearchParams<{ uuid: string }>();
 
-    const [condition, setCondition] = useState<DeliveryCondition>("Clean");
+    // Nothing is chosen until the driver chooses: a preset "Clean" recorded damaged freight as clean.
+    const [condition, setCondition] = useState<DeliveryCondition | null>(null);
     const [cameraVisible, setCameraVisible] = useState(false);
     const [podPhoto, setPodPhoto] = useState<CaptureResult | null>(null);
     const [receiverName, setReceiverName] = useState("");
     const [submitting, setSubmitting] = useState(false);
 
     const podCaptured = podPhoto !== null;
-    const canSubmit = podCaptured && receiverName.trim().length > 0;
+    const canSubmit = podCaptured && receiverName.trim().length > 0 && condition !== null;
 
     const handleCapture = async (result: CaptureResult) => {
         setCameraVisible(false);
@@ -65,7 +66,7 @@ export default function CompleteDeliveryFormScreen() {
         setSubmitting(true);
         try {
             const formData = new FormData();
-            formData.append("delivery_condition", condition);
+            formData.append("delivery_condition", condition!);
             formData.append("receiver_printed_name", receiverName.trim());
 
             const podFilename = podPhoto!.uri.split("/").pop() ?? "pod.jpg";

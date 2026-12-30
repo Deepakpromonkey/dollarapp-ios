@@ -213,6 +213,14 @@ function NotificationListeners(): null {
             if (data.type === "identity_verified" || data.type === "identity_declined") {
                 invalidate("profile");
             }
+            if (
+                data.type === "arrival_reminder" ||
+                data.type === "equipment_reminder" ||
+                data.type === "finish_reminder"
+            ) {
+                // An open Trip tab re-reads the step the reminder is about.
+                invalidate("trip");
+            }
         };
 
         const onSubscriptionChange = (change: PushSubscriptionChangedState) => {

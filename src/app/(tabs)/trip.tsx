@@ -11,7 +11,9 @@ import StepTimeline from "@/components/tripsteps/StepTimeline";
 import StopActionCard from "@/components/tripsteps/StopActionCard";
 import TripCard from "@/components/tripsteps/TripCard";
 import TripCompletedCard from "@/components/tripsteps/TripCompletedCard";
+import TripLoadError from "@/components/tripsteps/TripLoadError";
 import { TripStep } from "@/components/tripsteps/types";
+import { useThemeContext } from "@/context/ThemeContext";
 import { useAppTheme } from "@/hooks/useAppTheme";
 import { useJourney } from "@/hooks/useJourney";
 import { useLocationHealth } from "@/hooks/useLocationHealth";
@@ -146,6 +148,8 @@ const HEADER_BAR_MIN_HEIGHT = 66;
 
 export default function TripScreen() {
   const theme = useAppTheme();
+  // The status bar icons follow the theme: forced dark, they vanished on the dark theme.
+  const { isDark } = useThemeContext();
   const isFocused = useIsFocused();
   const { height: windowHeight } = useWindowDimensions();
   const [mapFullscreen, setMapFullscreen] = useState(false);
@@ -255,6 +259,7 @@ export default function TripScreen() {
     journey,
     equipmentVerified: serverEquipmentVerified,
     loading: journeyLoading,
+    error: journeyError,
     refresh: refreshJourney,
   } = useJourney(shipment?.uuid);
 
@@ -263,15 +268,33 @@ export default function TripScreen() {
     currentStop,
     isActivated: progressActivated,
     isComplete: progressComplete,
+    equipmentVerified: progressEquipmentVerified,
     loading: progressLoading,
+    error: progressError,
     refresh: refreshProgress,
     apply: applyProgress,
   } = useStopProgress(shipment?.uuid);
 
+  /*
+  | Any one answer saying "verified" is enough: the journey, the stop list and
+  | the load list each carry it. Only the journey was read, and when that one
+  | request failed on a weak signal a driver deep into the trip was sent back
+  | to "Verify equipment" and took all three photos again for nothing.
+  */
   const equipmentVerified =
     serverEquipmentVerified ||
+    progressEquipmentVerified ||
+    !!shipment?.is_equipment_verified ||
     !!journey?.shipper_arrived_at ||
     isEquipmentVerifiedLocally(shipment?.uuid);
+
+  /*
+  | Neither the journey nor the stops could be loaded, so whether the
+  | equipment was verified is simply not known. That is shown as a failed
+  | load with Retry, never guessed as "not verified".
+  */
+  const tripUnknown =
+    !equipmentVerified && !!journeyError && !journeyStep && progressStops.length === 0;
 
   // Per load, so a step taken on one load is never shown on the next.
   const [localStep, setLocalStep] = useState<{ uuid: string; index: number } | null>(null);
@@ -519,9 +542,9 @@ export default function TripScreen() {
   */
   const trackingLockRef = useRef<string | null | undefined>(undefined);
   /*
-  | The last start tried, per load, permission and rate. A refused start is
-  | not repeated until one of those changes, so a driver who kept "While
-  | Using" is not re-sent the permission flare on every refresh.
+  | The last start tried, per load, permission, rate and Location Services. A
+  | refused start is not repeated until one of those changes, so a driver who
+  | kept "While Using" is not re-sent the permission flare on every refresh.
   */
   const trackingAttemptRef = useRef<string | null>(null);
 
@@ -538,10 +561,13 @@ export default function TripScreen() {
   /*
   | Keyed on the background permission as well as the load and rate, so
   | granting "Always" later (in Settings, or from the banner) starts tracking
-  | straight away, and a broker changing the rate mid-load is picked up.
+  | straight away, and a broker changing the rate mid-load is picked up. And on
+  | Location Services being on: a start tried while they were off can be
+  | refused, so switching them back on tries again. For a load already
+  | running, that only sends what is queued.
   */
   const trackingKey = trackedUuid
-    ? `${trackedUuid}|${canTrackInBackground ? "always" : "limited"}|${trackingInterval ?? "default"}`
+    ? `${trackedUuid}|${canTrackInBackground ? "always" : "limited"}|${trackingInterval ?? "default"}|${health?.servicesEnabled ? "on" : "off"}`
     : null;
 
   useEffect(() => {
@@ -797,7 +823,7 @@ export default function TripScreen() {
           edges={["top"]}
           style={[styles.headerWrap, { backgroundColor: theme.card }]}
         >
-          <StatusBar backgroundColor={theme.card} barStyle="dark-content" />
+          <StatusBar backgroundColor={theme.card} barStyle={isDark ? "light-content" : "dark-content"} />
           <LoadHeader title="No Active Load" onMenuPress={() => setDrawerOpen(true)} />
         </SafeAreaView>
 
@@ -869,7 +895,7 @@ export default function TripScreen() {
         style={[styles.headerWrap, { backgroundColor: theme.card }]}
         onLayout={onHeaderLayout}
       >
-        <StatusBar backgroundColor={theme.card} barStyle="dark-content" />
+        <StatusBar backgroundColor={theme.card} barStyle={isDark ? "light-content" : "dark-content"} />
         <LoadHeader
           title={loadLabel(shipment) ?? "Active Load"}
           live={isActivated && !isJourneyCompleted}
@@ -1056,6 +1082,16 @@ export default function TripScreen() {
                       : shipment.activation_blocked_by ?? null
                   }
                 />
+              ) : tripUnknown ? (
+                progressLoading ? (
+                  <ActivityIndicator color={theme.primaryButton} style={styles.actionsLoading} />
+                ) : (
+                  <TripLoadError
+                    message="Couldn't load your trip. Check your internet and try again."
+                    onRetry={refreshNow}
+                    retrying={refreshingNow}
+                  />
+                )
               ) : (
                 <>
                   {!equipmentVerified ? (
@@ -1072,6 +1108,15 @@ export default function TripScreen() {
                     <>
                       {progressLoading && progressStops.length === 0 && (
                         <ActivityIndicator color={theme.primaryButton} />
+                      )}
+
+                      {/* The stops could not be loaded: say so, rather than leave no button at all. */}
+                      {!progressLoading && progressStops.length === 0 && !!progressError && (
+                        <TripLoadError
+                          message="Couldn't load your stops. Check your internet and try again."
+                          onRetry={refreshNow}
+                          retrying={refreshingNow}
+                        />
                       )}
 
                       {progressStops.map((s) => (

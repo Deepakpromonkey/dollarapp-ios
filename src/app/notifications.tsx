@@ -49,6 +49,9 @@ const TYPE_LOOK: Record<string, TypeLook> = {
     gps_lost: { icon: "crosshairs-off", color: RED },
     tracking_disabled: { icon: "map-marker-alert-outline", color: AMBER },
     stop_arrival: { icon: "map-marker-check-outline", color: GREEN },
+    arrival_reminder: { icon: "map-marker-radius-outline", color: AMBER },
+    equipment_reminder: { icon: "camera-outline", color: AMBER },
+    finish_reminder: { icon: "flag-checkered", color: AMBER },
     identity_verified: { icon: "shield-check-outline", color: GREEN },
     identity_declined: { icon: "shield-alert-outline", color: RED },
 };

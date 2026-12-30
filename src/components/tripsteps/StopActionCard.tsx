@@ -12,7 +12,9 @@ import * as Location from "expo-location";
 import {
   ensureForegroundLocation,
   getPositionWithin,
+  hasPreciseLocation,
   NO_POSITION_MESSAGE,
+  PRECISE_LOCATION_MESSAGE,
   type LocationAccess,
 } from "@/utils/currentPosition";
 import { shrinkPhoto } from "@/utils/photos";
@@ -34,9 +36,11 @@ const OTP_LENGTH = 6;
 interface StopDraft {
   podUri: string | null;
   receiverName: string;
-  condition: "Clean" | "Claused";
+  condition: DeliveryCondition | null;
   seal: string;
 }
+
+type DeliveryCondition = "Clean" | "Claused";
 
 const drafts = new Map<string, StopDraft>();
 onInvalidate("session", () => drafts.clear());
@@ -45,11 +49,15 @@ onInvalidate("session", () => drafts.clear());
 | Why "Mark arrival" could not use the driver's location, shown under the
 | button. A refused permission is final (App Review 5.1.1(iv)): no alert and no
 | automatic trip to Settings, only this static text with a Settings button the
-| driver can use or ignore.
+| driver can use or ignore. Precise Location switched off is shown the same
+| way: only the driver can switch it back on, in Settings.
 */
-const LOCATION_ISSUE_TEXT: Record<Exclude<LocationAccess, "ok">, string> = {
+type LocationIssue = Exclude<LocationAccess, "ok"> | "approximate";
+
+const LOCATION_ISSUE_TEXT: Record<LocationIssue, string> = {
   denied: "Location access is required to mark arrival. Enable it in Settings to continue.",
   services_off: "Location Services are off. Turn them on in Settings to mark arrival.",
+  approximate: PRECISE_LOCATION_MESSAGE,
 };
 
 interface Props {
@@ -78,12 +86,17 @@ export default function StopActionCard({
   const saved = drafts.get(draftKey);
 
   const [busy, setBusy] = useState(false);
-  const [locationIssue, setLocationIssue] = useState<Exclude<LocationAccess, "ok"> | null>(null);
+  const [locationIssue, setLocationIssue] = useState<LocationIssue | null>(null);
   const [otp, setOtp] = useState<string[]>(Array(OTP_LENGTH).fill(""));
   const [otpError, setOtpError] = useState(false);
   const [seal, setSeal] = useState(saved?.seal ?? "");
   const [receiverName, setReceiverName] = useState(saved?.receiverName ?? "");
-  const [condition, setCondition] = useState<"Clean" | "Claused">(saved?.condition ?? "Clean");
+  /*
+  | Nothing is chosen until the driver chooses. "Clean" used to be picked
+  | already, and a driver in a hurry who never touched it recorded damaged
+  | freight as delivered clean.
+  */
+  const [condition, setCondition] = useState<DeliveryCondition | null>(saved?.condition ?? null);
   const [podUri, setPodUri] = useState<string | null>(saved?.podUri ?? null);
   const [cameraOpen, setCameraOpen] = useState(false);
   /* A picked photo is being shrunk; completing now would send the previous one. */
@@ -92,6 +105,14 @@ export default function StopActionCard({
   useEffect(() => {
     drafts.set(draftKey, { podUri, receiverName, condition, seal });
   }, [draftKey, podUri, receiverName, condition, seal]);
+
+  /*
+  | The server keeps a code it has accepted. When the photo upload after it
+  | failed, the server finishes the stop without the code, but this card asked
+  | for it again, and by then the receiver had usually left.
+  */
+  const codeAccepted = !!stop.otp_verified_at;
+  const needsOtp = stop.requires_otp && !codeAccepted;
 
   const where = [stop.stop_name, stop.city, stop.state]
     .filter(Boolean)
@@ -208,7 +229,19 @@ export default function StopActionCard({
         return;
       }
 
-      const position = await getPositionWithin(Location.Accuracy.Balanced);
+      /*
+      | The server checks the driver is within 500 m. With Precise Location
+      | off, iOS gives a position that can be kilometres off, and the rough fix
+      | this used to ask for could be a few hundred metres off: the driver at
+      | the dock was told "too far away". Nothing is asked here: only the
+      | driver can switch it back on, so the text under the button says how.
+      */
+      if (!(await hasPreciseLocation())) {
+        setLocationIssue("approximate");
+        return;
+      }
+
+      const position = await getPositionWithin(Location.Accuracy.High);
       if (!position) {
         throw new Error(NO_POSITION_MESSAGE);
       }
@@ -259,7 +292,7 @@ export default function StopActionCard({
   const complete = async () => {
         if (preparingPhoto) return;
         const code = otp.join("");
-        if (stop.requires_otp && code.length !== OTP_LENGTH) {
+        if (needsOtp && code.length !== OTP_LENGTH) {
             setOtpError(true);
             setTimeout(() => setOtpError(false), 700);
             return;
@@ -274,6 +307,10 @@ export default function StopActionCard({
             Alert.alert("Almost there", "Enter the receiver's printed name.");
             return;
         }
+        if (stop.is_final && !condition) {
+            Alert.alert("Almost there", "Choose the delivery condition: Clean or Claused.");
+            return;
+        }
 
         setBusy(true);
         try {
@@ -282,8 +319,8 @@ export default function StopActionCard({
             // 👇 FIX: Prevent React Native Network Error on empty FormData
             form.append("device_platform", "mobile");
 
-            // 👇 Only append OTP if required
-            if (stop.requires_otp) {
+            // Only a code still needed is sent; an accepted one is kept by the server.
+            if (needsOtp) {
                 form.append("otp", code);
             }
 
@@ -292,7 +329,7 @@ export default function StopActionCard({
             }
 
             if (stop.is_final) {
-                form.append("delivery_condition", condition);
+                form.append("delivery_condition", condition!);
                 form.append("receiver_printed_name", receiverName.trim());
                 form.append("pod_image", {
                     uri: podUri!,
@@ -439,8 +476,14 @@ export default function StopActionCard({
       {(stop.next_action === "verify_and_depart" ||
         stop.next_action === "complete_with_pod") && (
         <>
-          {/* 👇 CONDITIONAL OTP RENDERING 👇 */}
-          {stop.requires_otp ? (
+          {stop.requires_otp && codeAccepted ? (
+            <View style={styles.codeAccepted}>
+              <MaterialCommunityIcons name="check-circle" size={16} color="#16A34A" />
+              <AppText variant="caption" style={{ color: "#16A34A", fontWeight: "700", flex: 1 }}>
+                The code for this stop was already accepted.
+              </AppText>
+            </View>
+          ) : stop.requires_otp ? (
             <>
               <AppText
                 variant="caption"
@@ -539,6 +582,12 @@ export default function StopActionCard({
                     />
                   ))}
                 </View>
+                <AppText
+                  variant="tiny"
+                  style={{ color: theme.secondaryText, marginTop: 6 }}
+                >
+                  Clean: arrived fine. Claused: damage or shortage written on the paperwork.
+                </AppText>
               </View>
 
               <View style={{ marginTop: 12 }}>
@@ -667,6 +716,7 @@ const styles = StyleSheet.create({
   },
   row: { flexDirection: "row", gap: 10 },
   doneRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 8 },
+  codeAccepted: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 10 },
   podPreview: {
     flexDirection: "row",
     alignItems: "center",

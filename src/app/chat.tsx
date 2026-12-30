@@ -1,5 +1,6 @@
 import AppText from "@/components/AppText";
 import NavHeader from "@/components/NavHeader";
+import { useThemeContext } from "@/context/ThemeContext";
 import { useAppTheme } from "@/hooks/useAppTheme";
 import { invalidate } from "@/lib/invalidate";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
@@ -31,6 +32,8 @@ function bubbleTime(iso: string): string {
 }
 export default function ChatScreen() {
     const theme = useAppTheme();
+    // The status bar icons follow the theme: forced dark, they vanished on the dark theme.
+    const { isDark } = useThemeContext();
 
     // Which load's conversation this is. The chat is per shipment, so without
     // a uuid there is nothing to show.
@@ -111,7 +114,7 @@ export default function ChatScreen() {
         <SafeAreaView
             style={[styles.screen, { backgroundColor: theme.card }]}
             edges={["top"]}>
-            <StatusBar backgroundColor={theme.card} barStyle="dark-content" />
+            <StatusBar backgroundColor={theme.card} barStyle={isDark ? "light-content" : "dark-content"} />
 
             <NavHeader title="Chat Inbox" />
 

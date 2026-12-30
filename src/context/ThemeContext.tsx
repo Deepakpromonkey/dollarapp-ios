@@ -1,5 +1,5 @@
 import { DarkTheme, LightTheme, type AppTheme } from "@/constants/theme";
-import * as SecureStore from "expo-secure-store";
+import { getItem, setItem } from "@/lib/secureStore";
 import {
     createContext,
     useCallback,
@@ -7,7 +7,7 @@ import {
     useEffect,
     useState,
 } from "react";
-import { useColorScheme } from "react-native";
+import { AppState, useColorScheme } from "react-native";
 
 type ColorMode = "light" | "dark" | "system";
 
@@ -27,24 +27,41 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     const systemScheme = useColorScheme();
     const [colorMode, setColorModeState] = useState<ColorMode>("system");
 
-    // Load persisted preference on mount
+    /*
+    | Load the saved preference, kept like the login (see secureStore.ts).
+    | iOS can start the app in the background with the phone locked, and a
+    | preference saved by a build before 1.6.1 cannot be read until it is
+    | unlocked: the read failed, and the app came on screen in the default
+    | theme. A failed read is tried again when the app comes on screen.
+    */
     useEffect(() => {
-        SecureStore.getItemAsync(STORE_KEY).then((saved) => {
-            if (saved === "light" || saved === "dark" || saved === "system") {
-                setColorModeState(saved);
-            }
+        let loaded = false;
+        const load = () => {
+            getItem(STORE_KEY)
+                .then((saved) => {
+                    loaded = true;
+                    if (saved === "light" || saved === "dark" || saved === "system") {
+                        setColorModeState(saved);
+                    }
+                })
+                .catch(() => {});
+        };
+        const subscription = AppState.addEventListener("change", (state) => {
+            if (state === "active" && !loaded) load();
         });
+        load();
+        return () => subscription.remove();
     }, []);
 
     const setColorMode = useCallback((mode: ColorMode) => {
         setColorModeState(mode);
-        SecureStore.setItemAsync(STORE_KEY, mode);
+        setItem(STORE_KEY, mode).catch(() => {});
     }, []);
 
     const toggleTheme = useCallback(() => {
         setColorModeState((prev) => {
             const next = prev === "dark" ? "light" : "dark";
-            SecureStore.setItemAsync(STORE_KEY, next);
+            setItem(STORE_KEY, next).catch(() => {});
             return next;
         });
     }, []);

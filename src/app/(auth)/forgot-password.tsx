@@ -1,12 +1,13 @@
 import AppButton from "@/components/AppButton";
 import AppInput from "@/components/AppInput";
 import AppText from "@/components/AppText";
-import CountryPicker, { COUNTRIES, Country } from "@/components/CountryPicker";
+import CountryPicker, { Country, DEFAULT_COUNTRY } from "@/components/CountryPicker";
 import OtpInput from "@/components/signup/OtpInput";
+import StepBackButton from "@/components/StepBackButton";
 import { useAppTheme } from "@/hooks/useAppTheme";
 import { authApi } from "@/lib/api";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
+import { Stack, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import {
     Dimensions,
@@ -36,7 +37,7 @@ export default function ForgotPasswordScreen() {
 
     const [step, setStep] = useState<Step>(1);
 
-    const [selectedCountry, setSelectedCountry] = useState<Country>(COUNTRIES[0]);
+    const [selectedCountry, setSelectedCountry] = useState<Country>(DEFAULT_COUNTRY);
     const [phone, setPhone] = useState("");
     const [pickerVisible, setPickerVisible] = useState(false);
 
@@ -161,6 +162,11 @@ export default function ForgotPasswordScreen() {
 
     return (
         <View style={[styles.container, { backgroundColor: theme.card }]}>
+            {/*
+              Past step 1 the arrow steps back, as Android's back button does, and the
+              edge swipe is off: it left the reset and threw away what was typed.
+            */}
+            <Stack.Screen options={{ gestureEnabled: step === 1 }} />
             <KeyboardAwareScrollView
                 enableOnAndroid
                 extraScrollHeight={20}
@@ -423,6 +429,8 @@ export default function ForgotPasswordScreen() {
                     )}
                 </View>
             </KeyboardAwareScrollView>
+
+            {step > 1 && <StepBackButton onPress={goBack} />}
 
             <CountryPicker
                 visible={pickerVisible}

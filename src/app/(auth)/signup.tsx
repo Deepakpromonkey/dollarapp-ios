@@ -6,13 +6,14 @@ import Step3Profile from "@/components/signup/Step3Profile";
 import Step4EmailOTP from "@/components/signup/Step4EmailOTP";
 import Step5CDL from "@/components/signup/Step5CDL";
 import Step6Liveness, { type FinishResult } from "@/components/signup/Step6Liveness";
+import StepBackButton from "@/components/StepBackButton";
 import { toStoredDriver, useAuth } from "@/context/AuthContext";
 import { useAppTheme } from "@/hooks/useAppTheme";
 import { ApiError, authApi, type AuthTokens } from "@/lib/api";
 import { friendlyError } from "@/lib/loadApi";
 import { saveSession } from "@/lib/secureStore";
 import * as ImageManipulator from "expo-image-manipulator";
-import { useRouter } from "expo-router";
+import { Stack, useRouter } from "expo-router";
 import { useState } from "react";
 import { Alert, StyleSheet, View } from "react-native";
 
@@ -36,12 +37,31 @@ function registrationFailure(err: unknown): FinishResult {
             | { liveness_status?: string; errors?: Record<string, unknown> }
             | undefined;
 
-        // Didit declined this session, so the same id would be refused every time.
+        /*
+         * The face check has not cleared. In the first seconds after the check
+         * Didit can still be working on it, which the server has refused as
+         * declined, so the same id may go through a minute later. Otherwise
+         * the way on is a new check.
+         */
         if (err.status === 422 && body?.liveness_status === "declined") {
             return {
                 ok: false,
                 next: "recheck",
-                message: "Your face check was not approved. Try it again, or skip it for now.",
+                message: "Your face check hasn't cleared yet. Wait a minute and tap Try again, or redo the face check.",
+            };
+        }
+
+        /*
+         * The server could not get the face check's result from Didit. The
+         * same request may work in a minute; skipping always does, and the
+         * check can be finished later from the profile, as with "Skip for now".
+         */
+        if (err.status === 500 && /biometric/i.test(err.message)) {
+            return {
+                ok: false,
+                next: "skip",
+                message:
+                    "We couldn't confirm your face check right now. Tap Try again in a minute, or skip it for now and finish it later from your profile.",
             };
         }
 
@@ -161,20 +181,10 @@ export default function SignupScreen() {
                 formData.append("cdl_back", { uri, name: filename, type: "image/jpeg" } as any);
             }
 
-            console.log("[Signup] Sending registration:", {
-                registration_token: data.registrationToken,
-                name: data.fullName,
-                email: data.email,
-                didit_session_id: diditSessionId,
-                device_token: pushSubscriptionId ?? "missing", // Log the token to terminal!
-                cdl_front: data.cdlFront?.uri ? "present" : "missing",
-                cdl_back: data.cdlBack?.uri ? "present" : "missing",
-            });
-
             tokens = (await authApi.completeRegistration(formData)).data;
         } catch (err: unknown) {
             // Step 6 shows this with the way on that fits it; an alert left that screen stuck.
-            console.error("[Signup] Registration failed:", err);
+            console.error("[Signup] Registration failed:", err instanceof Error ? err.message : err);
             return registrationFailure(err);
         }
 
@@ -190,7 +200,7 @@ export default function SignupScreen() {
             await saveSession(tokens.token, toStoredDriver(tokens.driver));
             await hydrateFromSession();
         } catch (err: unknown) {
-            console.error("[Signup] Signing in after registration failed:", err);
+            console.error("[Signup] Signing in after registration failed:", err instanceof Error ? err.message : err);
             return {
                 ok: false,
                 next: "login",
@@ -218,6 +228,13 @@ export default function SignupScreen() {
         <View style={[styles.screen, { backgroundColor: theme.background }]}>
           
  
+            {/*
+              Past step 1 the arrow steps back, as Android's back button does, and the
+              edge swipe is off: it left sign-up and threw away the verified phone,
+              the profile and the licence photos.
+            */}
+            <Stack.Screen options={{ gestureEnabled: internalStep === 1 }} />
+
             {internalStep === 1 && (
                 <Step1Phone
                     onNext={(phone, dialCode) => {
@@ -285,8 +302,12 @@ export default function SignupScreen() {
                 <Step6Liveness
                     registrationToken={data.registrationToken ?? ""}
                     onComplete={handleComplete}
+                    onBack={goBack}
                 />
             )}
+
+            {/* Step 6 shows its own, only where stepping back cannot cut off the account being made. */}
+            {internalStep > 1 && internalStep < 6 && <StepBackButton onPress={goBack} />}
         </View>
     );
 }

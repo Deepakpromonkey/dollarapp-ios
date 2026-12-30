@@ -1,5 +1,6 @@
 import AppButton from "@/components/AppButton";
 import AppText from "@/components/AppText";
+import StepBackButton from "@/components/StepBackButton";
 import { useAppTheme } from "@/hooks/useAppTheme";
 import { authApi } from "@/lib/api";
 import { startVerification, VerificationStatus } from "@didit-protocol/sdk-react-native";
@@ -20,18 +21,29 @@ const { height } = Dimensions.get("window");
 
 /*
  * How creating the account went. On a failure, `next` is the way on that can
- * work: sending the same request again ("retry") only helps when the failure
- * was passing; a declined identity check needs a new check ("recheck"), and an
- * account that already exists or a sign-up that timed out needs the login
- * screen ("login").
+ * work, besides going back to login:
+ * - "retry": the failure was passing (no signal, a server error). The same
+ *   request again.
+ * - "recheck": the face check has not cleared. The same request a minute
+ *   later, as Didit can still be working on it, or a new check.
+ * - "skip": the server could not get the face check's result. The same
+ *   request again, or skipping the check, which always works.
+ * - "login": the account already exists, or the sign-up timed out. Only the
+ *   login screen.
  */
 export type FinishResult =
     | { ok: true }
-    | { ok: false; next: "retry" | "recheck" | "login"; message: string };
+    | { ok: false; next: "retry" | "recheck" | "skip" | "login"; message: string };
 
 interface Step6LivenessProps {
     registrationToken: string;
     onComplete: (diditSessionId: string) => Promise<FinishResult>;
+    /**
+     * One step back, to the licence photos. Offered only before the check
+     * starts and after it failed to start: while the account is being created,
+     * leaving would cut that off, and the failure screens have their own ways on.
+     */
+    onBack?: () => void;
 }
 
 type LivenessState = "intro" | "loading" | "done" | "review" | "skipped" | "error" | "unfinished";
@@ -48,6 +60,7 @@ const DEV_BYPASS_SESSION_ID = "dev_bypass";
 export default function Step6Liveness({
     registrationToken,
     onComplete,
+    onBack,
 }: Step6LivenessProps) {
     const theme = useAppTheme();
     const insets = useSafeAreaInsets();
@@ -57,7 +70,10 @@ export default function Step6Liveness({
     const [errorMessage, setErrorMessage] = useState<string>("");
     // What was last sent to create the account, so "Try again" resends exactly that.
     const [sent, setSent] = useState<{ diditSessionId: string; shown: FinishingState } | null>(null);
-    const [failure, setFailure] = useState<{ next: "retry" | "login"; message: string } | null>(null);
+    const [failure, setFailure] = useState<{
+        next: "retry" | "recheck" | "skip" | "login";
+        message: string;
+    } | null>(null);
 
     /*
      * Hands the outcome to the signup screen, which creates the account. A
@@ -80,11 +96,6 @@ export default function Step6Liveness({
         // Success signs the driver in, and the app leaves signup by itself.
         if (result.ok) return;
 
-        if (result.next === "recheck") {
-            setErrorMessage(result.message);
-            setUiState("error");
-            return;
-        }
         setFailure({ next: result.next, message: result.message });
         setUiState("unfinished");
     };
@@ -113,7 +124,8 @@ export default function Step6Liveness({
                 didit_session_id;
  
             const result = await startVerification(token, {
-                loggingEnabled: true,
+                // Didit's own logs land in the phone's system log; test builds only.
+                loggingEnabled: __DEV__,
                 showCloseButton: false,
                 closeOnComplete: true,
             });
@@ -246,8 +258,8 @@ export default function Step6Liveness({
     }
 
     if (uiState === "unfinished" && failure) {
-        // Only a passing failure is worth sending again; the rest go to login.
-        const retry = failure.next === "retry" ? sent : null;
+        // Sending the same again can work, unless the account is there or the sign-up timed out.
+        const retry = failure.next === "login" ? null : sent;
         return (
             <View style={[styles.resultContainer, { backgroundColor: theme.background }]}>
                 <MaterialCommunityIcons
@@ -270,6 +282,22 @@ export default function Step6Liveness({
                         title="Try again"
                         onPress={() => void finish(retry.diditSessionId, retry.shown)}
                         style={styles.primaryButton}
+                    />
+                ) : null}
+                {failure.next === "recheck" ? (
+                    <AppButton
+                        title="Redo face check"
+                        variant="secondary"
+                        onPress={() => setUiState("intro")}
+                        style={styles.skipButton}
+                    />
+                ) : null}
+                {failure.next === "skip" ? (
+                    <AppButton
+                        title="Skip face check for now"
+                        variant="secondary"
+                        onPress={handleSkip}
+                        style={styles.skipButton}
                     />
                 ) : null}
                 <AppButton
@@ -305,6 +333,7 @@ export default function Step6Liveness({
                     onPress={() => setUiState("intro")}
                     style={styles.primaryButton}
                 />
+                {onBack && <StepBackButton onPress={onBack} />}
             </View>
         );
     }
@@ -406,6 +435,7 @@ export default function Step6Liveness({
                     )} */}
                 </View>
             </KeyboardAwareScrollView>
+            {onBack && <StepBackButton onPress={onBack} />}
         </View>
     );
 }

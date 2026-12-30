@@ -2,7 +2,7 @@ import { OneSignal } from 'react-native-onesignal';
 import AppButton from "@/components/AppButton";
 import AppInput from "@/components/AppInput";
 import AppText from "@/components/AppText";
-import CountryPicker, { COUNTRIES, Country } from "@/components/CountryPicker";
+import CountryPicker, { Country, DEFAULT_COUNTRY } from "@/components/CountryPicker";
 import OtpInput from "@/components/signup/OtpInput";
 import { useAuth } from "@/context/AuthContext";
 import { useAppTheme } from "@/hooks/useAppTheme";
@@ -30,7 +30,7 @@ export default function LoginOTPScreen() {
 
     const [step, setStep] = useState<1 | 2>(1);
     const [selectedCountry, setSelectedCountry] = useState<Country>(
-        COUNTRIES[0],
+        DEFAULT_COUNTRY,
     );
     const [phone, setPhone] = useState("");
     const [otp, setOtp] = useState<string[]>(Array(OTP_LENGTH).fill(""));

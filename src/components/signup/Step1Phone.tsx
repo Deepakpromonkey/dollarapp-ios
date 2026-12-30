@@ -1,7 +1,7 @@
 import AppButton from "@/components/AppButton";
 import AppInput from "@/components/AppInput";
 import AppText from "@/components/AppText";
-import CountryPicker, { COUNTRIES, Country } from "@/components/CountryPicker";
+import CountryPicker, { Country, DEFAULT_COUNTRY } from "@/components/CountryPicker";
 import { Fonts } from "@/constants/fonts";
 import { useAppTheme } from "@/hooks/useAppTheme";
 import { authApi } from "@/lib/api";
@@ -35,7 +35,7 @@ export default function Step1Phone({ onNext }: Step1PhoneProps) {
     const insets = useSafeAreaInsets();
 
     const [selectedCountry, setSelectedCountry] = useState<Country>(
-        COUNTRIES[0],
+        DEFAULT_COUNTRY,
     );
     const [phone, setPhone] = useState("");
     const [loading, setLoading] = useState(false);
