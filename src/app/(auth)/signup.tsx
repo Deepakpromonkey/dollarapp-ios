@@ -5,13 +5,15 @@ import Step2PhoneOTP from "@/components/signup/Step2PhoneOTP";
 import Step3Profile from "@/components/signup/Step3Profile";
 import Step4EmailOTP from "@/components/signup/Step4EmailOTP";
 import Step5CDL from "@/components/signup/Step5CDL";
-import Step6Liveness from "@/components/signup/Step6Liveness";
+import Step6Liveness, { type FinishResult } from "@/components/signup/Step6Liveness";
+import StepBackButton from "@/components/StepBackButton";
 import { toStoredDriver, useAuth } from "@/context/AuthContext";
 import { useAppTheme } from "@/hooks/useAppTheme";
-import { authApi } from "@/lib/api";
+import { ApiError, authApi, type AuthTokens } from "@/lib/api";
+import { friendlyError } from "@/lib/loadApi";
 import { saveSession } from "@/lib/secureStore";
 import * as ImageManipulator from "expo-image-manipulator";
-import { useRouter } from "expo-router";
+import { Stack, useRouter } from "expo-router";
 import { useState } from "react";
 import { Alert, StyleSheet, View } from "react-native";
 
@@ -23,7 +25,72 @@ async function compressImage(uri: string): Promise<string> {
     );
     return result.uri;
 }
- 
+
+/*
+ * What the driver can do about a failed /register/complete, read from the
+ * server's answer. Sending the same request again only helps when the failure
+ * was passing (no signal, a server error); the others need another way on.
+ */
+function registrationFailure(err: unknown): FinishResult {
+    if (err instanceof ApiError) {
+        const body = err.body as
+            | { liveness_status?: string; errors?: Record<string, unknown> }
+            | undefined;
+
+        /*
+         * The face check has not cleared. In the first seconds after the check
+         * Didit can still be working on it, which the server has refused as
+         * declined, so the same id may go through a minute later. Otherwise
+         * the way on is a new check.
+         */
+        if (err.status === 422 && body?.liveness_status === "declined") {
+            return {
+                ok: false,
+                next: "recheck",
+                message: "Your face check hasn't cleared yet. Wait a minute and tap Try again, or redo the face check.",
+            };
+        }
+
+        /*
+         * The server could not get the face check's result from Didit. The
+         * same request may work in a minute; skipping always does, and the
+         * check can be finished later from the profile, as with "Skip for now".
+         */
+        if (err.status === 500 && /biometric/i.test(err.message)) {
+            return {
+                ok: false,
+                next: "skip",
+                message:
+                    "We couldn't confirm your face check right now. Tap Try again in a minute, or skip it for now and finish it later from your profile.",
+            };
+        }
+
+        // Most likely an earlier try created the account and its answer was lost.
+        if (err.status === 422 && body?.errors?.email) {
+            return {
+                ok: false,
+                next: "login",
+                message: "An account with this email already exists. Log in with your email and password.",
+            };
+        }
+
+        // The codes verified in the earlier steps have run out.
+        if (err.status === 403) {
+            return {
+                ok: false,
+                next: "login",
+                message: "Your sign-up timed out before it finished. Go back and tap Sign Up to start again.",
+            };
+        }
+    }
+
+    return {
+        ok: false,
+        next: "retry",
+        message: friendlyError(err, "Registration failed. Please try again."),
+    };
+}
+
 const TOTAL_STEPS = 5;
  
 interface SignupData {
@@ -74,10 +141,20 @@ export default function SignupScreen() {
         }
     };
  
-    const handleComplete = async (diditSessionId: string) => {
+    const handleComplete = async (diditSessionId: string): Promise<FinishResult> => {
+        let tokens: AuthTokens;
         try {
-            // 🚨 NEW: Get the OneSignal Device Token (Subscription ID)
-            const pushSubscriptionId = await OneSignal.User.pushSubscription.getIdAsync();
+            /*
+            | The OneSignal subscription, for pushes. Optional: without it the
+            | account is still created, so a OneSignal failure must never stop
+            | the driver registering.
+            */
+            let pushSubscriptionId: string | null = null;
+            try {
+                pushSubscriptionId = await OneSignal.User.pushSubscription.getIdAsync();
+            } catch (oneSignalErr) {
+                console.warn("Could not get OneSignal Token:", oneSignalErr);
+            }
 
             const formData = new FormData();
             formData.append("registration_token", data.registrationToken ?? "");
@@ -104,51 +181,60 @@ export default function SignupScreen() {
                 formData.append("cdl_back", { uri, name: filename, type: "image/jpeg" } as any);
             }
 
-            console.log("[Signup] Sending registration:", {
-                registration_token: data.registrationToken,
-                name: data.fullName,
-                email: data.email,
-                didit_session_id: diditSessionId,
-                device_token: pushSubscriptionId ?? "missing", // Log the token to terminal!
-                cdl_front: data.cdlFront?.uri ? "present" : "missing",
-                cdl_back: data.cdlBack?.uri ? "present" : "missing",
-            });
+            tokens = (await authApi.completeRegistration(formData)).data;
+        } catch (err: unknown) {
+            // Step 6 shows this with the way on that fits it; an alert left that screen stuck.
+            console.error("[Signup] Registration failed:", err instanceof Error ? err.message : err);
+            return registrationFailure(err);
+        }
 
-            const { data: tokens } = await authApi.completeRegistration(formData);
-            
-            // 🚨 NEW: Tell OneSignal to link this driver's backend ID to this phone!
+        // The account exists from here on; a throw would hide that behind "Registration Error".
+        try {
             OneSignal.login(tokens.driver.id.toString());
+        } catch (oneSignalErr) {
+            console.warn("[Signup] OneSignal login failed:", oneSignalErr);
+        }
 
+        // Not a failed registration either: the account is made, so the way on is login, never signing up again.
+        try {
             await saveSession(tokens.token, toStoredDriver(tokens.driver));
             await hydrateFromSession();
-
-            if (tokens.liveness_status === "in_review") {
-                Alert.alert(
-                    "Identity check under review",
-                    tokens.message ??
-                        "Your account is ready, but your identity check needs a manual look. We will notify you as soon as it clears.",
-                );
-            } else if (tokens.liveness_status === "skipped") {
-                Alert.alert(
-                    "Identity check skipped",
-                    tokens.message ??
-                        "Your account is ready. You can complete identity verification anytime from your profile.",
-                );
-            }
         } catch (err: unknown) {
-            console.error("[Signup] Registration failed:", err);
-            const message =
-                err instanceof Error
-                    ? err.message
-                    : "Registration failed. Please try again.";
-            Alert.alert("Registration Error", message);
+            console.error("[Signup] Signing in after registration failed:", err instanceof Error ? err.message : err);
+            return {
+                ok: false,
+                next: "login",
+                message: "Your account is ready. Log in with your email and password.",
+            };
         }
+
+        if (tokens.liveness_status === "in_review") {
+            Alert.alert(
+                "Identity check under review",
+                tokens.message ??
+                    "Your account is ready, but your identity check needs a manual look. We will notify you as soon as it clears.",
+            );
+        } else if (tokens.liveness_status === "skipped") {
+            Alert.alert(
+                "Identity check skipped",
+                tokens.message ??
+                    "Your account is ready. You can complete identity verification anytime from your profile.",
+            );
+        }
+        return { ok: true };
     };
  
     return (
         <View style={[styles.screen, { backgroundColor: theme.background }]}>
           
  
+            {/*
+              Past step 1 the arrow steps back, as Android's back button does, and the
+              edge swipe is off: it left sign-up and threw away the verified phone,
+              the profile and the licence photos.
+            */}
+            <Stack.Screen options={{ gestureEnabled: internalStep === 1 }} />
+
             {internalStep === 1 && (
                 <Step1Phone
                     onNext={(phone, dialCode) => {
@@ -216,8 +302,12 @@ export default function SignupScreen() {
                 <Step6Liveness
                     registrationToken={data.registrationToken ?? ""}
                     onComplete={handleComplete}
+                    onBack={goBack}
                 />
             )}
+
+            {/* Step 6 shows its own, only where stepping back cannot cut off the account being made. */}
+            {internalStep > 1 && internalStep < 6 && <StepBackButton onPress={goBack} />}
         </View>
     );
 }

@@ -71,7 +71,8 @@ export default function Step3Profile({ registrationToken, onNext }: Step3Profile
         setLoading(true);
         try {
             const { data: otpData } = await authApi.sendSignupEmailOtp(registrationToken, email.trim());
-            if (otpData.dev_note) {
+            // Development builds only: a release build must never write an OTP to the phone's log.
+            if (__DEV__ && otpData.dev_note) {
                 console.log("[DEV] Email OTP:", otpData.dev_note);
             }
             onNext({

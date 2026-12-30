@@ -2,7 +2,7 @@ import { OneSignal } from 'react-native-onesignal';
 import AppButton from "@/components/AppButton";
 import AppInput from "@/components/AppInput";
 import AppText from "@/components/AppText";
-import CountryPicker, { COUNTRIES, Country } from "@/components/CountryPicker";
+import CountryPicker, { Country, DEFAULT_COUNTRY } from "@/components/CountryPicker";
 import OtpInput from "@/components/signup/OtpInput";
 import { useAuth } from "@/context/AuthContext";
 import { useAppTheme } from "@/hooks/useAppTheme";
@@ -30,7 +30,7 @@ export default function LoginOTPScreen() {
 
     const [step, setStep] = useState<1 | 2>(1);
     const [selectedCountry, setSelectedCountry] = useState<Country>(
-        COUNTRIES[0],
+        DEFAULT_COUNTRY,
     );
     const [phone, setPhone] = useState("");
     const [otp, setOtp] = useState<string[]>(Array(OTP_LENGTH).fill(""));
@@ -153,7 +153,8 @@ export default function LoginOTPScreen() {
                             style={[
                                 styles.errorBox,
                                 {
-                                    backgroundColor: theme.err + "20",
+                                    // A literal: theme.err is 8-digit hex, so appending an alpha gave an invalid colour.
+                                    backgroundColor: "#EF444420",
                                     borderColor: theme.err,
                                 },
                             ]}>
@@ -177,7 +178,7 @@ export default function LoginOTPScreen() {
                                 variant="label1"
                                 color="secondaryText"
                                 style={styles.subtitle}>
-                                We'll send a one-time password to your mobile
+                                We&apos;ll send a one-time password to your mobile
                                 number.
                             </AppText>
 
@@ -288,7 +289,7 @@ export default function LoginOTPScreen() {
 
                             <View style={styles.resendRow}>
                                 <AppText variant="label1" color="secondaryText">
-                                    Didn't receive the code?{" "}
+                                    Didn&apos;t receive the code?{" "}
                                 </AppText>
                                 <Pressable
                                     onPress={handleResend}

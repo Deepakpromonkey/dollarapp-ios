@@ -26,20 +26,20 @@ export type Country = {
 
 export const COUNTRIES: Country[] = [
     {
-        code: "IN",
-        flag: "🇮🇳",
-        dialCode: "+91",
-        name: "India",
-        digitLengths: [10],
-        placeholder: "98765 43210",
-    },
-    {
         code: "US",
         flag: "🇺🇸",
         dialCode: "+1",
         name: "United States",
         digitLengths: [10],
         placeholder: "(555) 123-4567",
+    },
+    {
+        code: "IN",
+        flag: "🇮🇳",
+        dialCode: "+91",
+        name: "India",
+        digitLengths: [10],
+        placeholder: "98765 43210",
     },
     {
         code: "GB",
@@ -106,6 +106,13 @@ export const COUNTRIES: Country[] = [
         placeholder: "11 91234-5678",
     },
 ];
+
+/*
+| What every phone-number screen starts on. The drivers are in the US, and a
+| US driver who typed a 10-digit number without noticing the India flag had
+| the code texted to India. India stays in the list for the team's testing.
+*/
+export const DEFAULT_COUNTRY: Country = COUNTRIES.find((c) => c.code === "US") ?? COUNTRIES[0];
 
 interface CountryPickerProps {
     visible: boolean;
