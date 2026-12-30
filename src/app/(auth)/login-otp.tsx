@@ -4,22 +4,66 @@ import AppInput from "@/components/AppInput";
 import AppText from "@/components/AppText";
 import CountryPicker, { Country, DEFAULT_COUNTRY } from "@/components/CountryPicker";
 import OtpInput from "@/components/signup/OtpInput";
+import Card from "@/components/ui/Card";
+import HeroHeader from "@/components/ui/HeroHeader";
+import { Fonts } from "@/constants/fonts";
+import { Palette, Radius } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
 import { useAppTheme } from "@/hooks/useAppTheme";
 import { authApi } from "@/lib/api";
 import MaterialCommunityIcons from "@expo/vector-icons/build/MaterialCommunityIcons";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { Dimensions, Image, Pressable, StyleSheet, View } from "react-native";
+import { Image, Pressable, StyleSheet, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-aware-scroll-view";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-const { height } = Dimensions.get("window");
 const OTP_LENGTH = 6;
 const RESEND_TIMEOUT = 30;
 
 function stripDigits(val: string): string {
     return val.replace(/\D/g, "");
+}
+
+/** A red-tinted note under the heading, for a failed send or a wrong code. */
+function ErrorBanner({ message }: { message: string }) {
+    const theme = useAppTheme();
+    return (
+        <View style={[styles.errorBox, { backgroundColor: theme.dangerTint }]}>
+            <MaterialCommunityIcons
+                name="alert-circle"
+                size={18}
+                color={theme.dangerText}
+            />
+            <AppText variant="caption" color="dangerText" style={styles.errorText}>
+                {message}
+            </AppText>
+        </View>
+    );
+}
+
+/** How far the white card reaches up onto the blue band. */
+const BAND_OVERLAP = 40;
+
+/*
+| The app icon in a white circle on the blue band, in a faint see-through
+| ring. The icon has a white margin around its blue disc; the image is drawn
+| larger than the circle so the circle trims most of that margin.
+*/
+function AppIconBadge() {
+    const theme = useAppTheme();
+    return (
+        <View style={[styles.iconHalo, { backgroundColor: theme.headerButton }]}>
+            <View style={[styles.iconCircle, { backgroundColor: Palette.white }]}>
+                <Image
+                    source={require("@/assets/images/icon.png")}
+                    resizeMode="cover"
+                    accessibilityLabel="DollarTraq"
+                    style={styles.iconImage}
+                />
+            </View>
+        </View>
+    );
 }
 
 export default function LoginOTPScreen() {
@@ -114,7 +158,7 @@ export default function LoginOTPScreen() {
     const isBusy = loading || isSubmitting;
 
     return (
-        <View style={[styles.container, { backgroundColor: theme.card }]}>
+        <View style={[styles.container, { backgroundColor: theme.background }]}>
             <KeyboardAwareScrollView
                 enableOnAndroid
                 extraScrollHeight={20}
@@ -123,67 +167,65 @@ export default function LoginOTPScreen() {
                 bounces={false}
                 contentContainerStyle={[
                     styles.scroll,
-                    { backgroundColor: theme.card },
+                    {
+                        backgroundColor: theme.background,
+                        paddingBottom: Math.max(insets.bottom + 24, 40),
+                    },
                 ]}>
-                <View style={styles.blueHeader}>
-                
-                    <View
-                        style={[
-                            styles.imageContainer,
-                            { paddingTop: insets.top },
-                        ]}>
-                        <Image
-                            source={require("@/assets/images/login.png")}
-                            style={{ width: "100%" }}
-                        />
+                {/* The blue band: the round app icon, then this step's heading in white. */}
+                <HeroHeader overlap={BAND_OVERLAP}>
+                    <View style={styles.brand}>
+                        <AppIconBadge />
+                        {step === 1 ? (
+                            <>
+                                <AppText
+                                    variant="display"
+                                    style={[styles.heading, { color: theme.onHeader }]}>
+                                    Login with OTP
+                                </AppText>
+                                <AppText
+                                    variant="body"
+                                    style={[
+                                        styles.subheading,
+                                        { color: theme.onHeaderMuted },
+                                    ]}>
+                                    We&apos;ll send a one-time password to your mobile
+                                    number.
+                                </AppText>
+                            </>
+                        ) : (
+                            <>
+                                <AppText
+                                    variant="display"
+                                    style={[styles.heading, { color: theme.onHeader }]}>
+                                    Enter OTP
+                                </AppText>
+                                <AppText
+                                    variant="body"
+                                    style={[
+                                        styles.subheading,
+                                        { color: theme.onHeaderMuted },
+                                    ]}>
+                                    A {OTP_LENGTH}-digit code was sent to{"\n"}
+                                    <AppText
+                                        variant="body"
+                                        style={[styles.strong, { color: theme.onHeader }]}>
+                                        {contact}
+                                    </AppText>
+                                </AppText>
+                            </>
+                        )}
                     </View>
-                </View>
+                </HeroHeader>
 
-                <View
-                    style={[
-                        styles.card,
-                        {
-                            backgroundColor: theme.card,
-                            paddingBottom: Math.max(insets.bottom + 40, 40),
-                        },
-                    ]}>
-                    {/* Error banner */}
-                    {errorMsg ? (
-                        <View
-                            style={[
-                                styles.errorBox,
-                                {
-                                    // A literal: theme.err is 8-digit hex, so appending an alpha gave an invalid colour.
-                                    backgroundColor: "#EF444420",
-                                    borderColor: theme.err,
-                                },
-                            ]}>
-                            <AppText variant="caption" color="err">
-                                {errorMsg}
-                            </AppText>
-                        </View>
-                    ) : null}
-
+                {/* The white card sitting half on the band, holding this step's form. */}
+                <Card style={styles.card} padding={20}>
                     {step === 1 ? (
                         <>
-                            <AppText
-                                variant="title"
-                                style={[
-                                    styles.cardTitle,
-                                    { color: theme.text },
-                                ]}>
-                                Login with OTP
-                            </AppText>
-                            <AppText
-                                variant="label1"
-                                color="secondaryText"
-                                style={styles.subtitle}>
-                                We&apos;ll send a one-time password to your mobile
-                                number.
-                            </AppText>
+                            {errorMsg ? <ErrorBanner message={errorMsg} /> : null}
 
                             <AppInput
-                                label="PHONE NUMBER"
+                                label="Phone number"
                                 placeholder="Enter phone number"
                                 keyboardType="phone-pad"
                                 autoComplete="tel"
@@ -198,31 +240,33 @@ export default function LoginOTPScreen() {
                                 }}
                                 containerStyle={styles.field}
                                 leftIcon={
-                                    <View
-                                        style={{
-                                            flexDirection: "row",
-                                            alignItems: "center",
-                                        }}>
+                                    <View style={styles.countryRow}>
                                         <Pressable
                                             style={styles.countryPickerTrigger}
                                             onPress={() =>
                                                 setPickerVisible(true)
                                             }
                                             hitSlop={8}>
-                                            <AppText variant="label1">
+                                            <AppText style={styles.flag}>
                                                 {selectedCountry.flag}
                                             </AppText>
                                             <AppText
-                                                variant="label1"
-                                                style={[{ color: theme.text }]}>
+                                                variant="label"
+                                                style={styles.dialCode}>
                                                 {selectedCountry.dialCode}
                                             </AppText>
                                             <MaterialCommunityIcons
                                                 name="chevron-down"
-                                                color={theme.text}
+                                                size={18}
+                                                color={theme.secondaryText}
                                             />
                                         </Pressable>
-                                        <View style={styles.divider} />
+                                        <View
+                                            style={[
+                                                styles.divider,
+                                                { backgroundColor: theme.border },
+                                            ]}
+                                        />
                                     </View>
                                 }
                             />
@@ -232,47 +276,11 @@ export default function LoginOTPScreen() {
                                 onPress={handleSendOTP}
                                 loading={isBusy}
                                 disabled={!isPhoneValid || isBusy}
-                                style={styles.primaryButton}
                             />
-
-                            <View style={styles.switchRow}>
-                                <AppText variant="label1" color="secondaryText">
-                                    Login with password instead?{" "}
-                                </AppText>
-                                <Pressable
-                                    onPress={() =>
-                                        router.push("/(auth)/login" as any)
-                                    }
-                                    hitSlop={8}>
-                                    <AppText
-                                        variant="label1"
-                                        color="primaryButton">
-                                        Sign In
-                                    </AppText>
-                                </Pressable>
-                            </View>
                         </>
                     ) : (
                         <>
-            
-
-                            <AppText
-                                variant="title"
-                                style={[
-                                    styles.cardTitle,
-                                    { color: theme.text },
-                                ]}>
-                                Enter OTP
-                            </AppText>
-                            <AppText
-                                variant="label1"
-                                color="secondaryText"
-                                style={styles.subtitle}>
-                                A {OTP_LENGTH}-digit code was sent to{"\n"}
-                                <AppText variant="label1" color="primaryButton">
-                                    {contact}
-                                </AppText>
-                            </AppText>
+                            {errorMsg ? <ErrorBanner message={errorMsg} /> : null}
 
                             <View style={styles.otpWrapper}>
                                 <OtpInput
@@ -291,17 +299,29 @@ export default function LoginOTPScreen() {
                                 <AppText variant="label1" color="secondaryText">
                                     Didn&apos;t receive the code?{" "}
                                 </AppText>
+                                {/* A small pill: blue once a new code can be sent. */}
                                 <Pressable
                                     onPress={handleResend}
                                     disabled={resendTimer > 0 || isBusy}
-                                    hitSlop={8}>
+                                    hitSlop={8}
+                                    style={({ pressed }) => [
+                                        styles.resendPill,
+                                        {
+                                            backgroundColor:
+                                                resendTimer > 0
+                                                    ? theme.cardSecondary
+                                                    : theme.accentTint,
+                                            opacity: pressed ? 0.7 : 1,
+                                        },
+                                    ]}>
                                     <AppText
-                                        variant="label1"
+                                        variant="caption"
                                         color={
                                             resendTimer > 0
                                                 ? "secondaryText"
-                                                : "primaryButton"
-                                        }>
+                                                : "accentText"
+                                        }
+                                        style={styles.resendText}>
                                         {resendTimer > 0
                                             ? `Resend in ${resendTimer}s`
                                             : "Resend"}
@@ -310,15 +330,31 @@ export default function LoginOTPScreen() {
                             </View>
 
                             <AppButton
-                                title="Verify & Login"
+                                title="Verify & login"
                                 onPress={handleVerify}
                                 loading={isBusy}
                                 disabled={!otpFilled || isBusy}
-                                style={styles.primaryButton}
                             />
                         </>
                     )}
-                </View>
+                </Card>
+
+                {step === 1 ? (
+                    <View style={styles.switchRow}>
+                        <AppText variant="label1" color="secondaryText">
+                            Login with password instead?{" "}
+                        </AppText>
+                        <Pressable
+                            onPress={() =>
+                                router.push("/(auth)/login" as any)
+                            }
+                            hitSlop={8}>
+                            <AppText variant="label" color="accentText">
+                                Sign in
+                            </AppText>
+                        </Pressable>
+                    </View>
+                ) : null}
             </KeyboardAwareScrollView>
 
             <CountryPicker
@@ -333,80 +369,105 @@ export default function LoginOTPScreen() {
 
 const styles = StyleSheet.create({
     container: { flex: 1 },
-    scroll: { flexGrow: 1 },
-    blueHeader: {
-        paddingBottom: 32,
+    scroll: {
+        flexGrow: 1,
     },
-    backButton: {
-        position: "absolute",
-        left: 20,
-        zIndex: 10,
-        padding: 8,
+    brand: {
+        paddingHorizontal: 20,
+        paddingTop: 20,
     },
-    changeNumber: {
-        flexDirection: "row",
+    iconHalo: {
+        width: 86,
+        height: 86,
+        borderRadius: 43,
         alignItems: "center",
-        gap: 4,
-        marginBottom: 16,
-    },
-    imageContainer: {
-        height: height * 0.35,
         justifyContent: "center",
-        alignItems: "center",
+    },
+    iconCircle: {
+        width: 72,
+        height: 72,
+        borderRadius: 36,
+        overflow: "hidden",
+    },
+    iconImage: {
+        position: "absolute",
+        top: -14,
+        left: -14,
+        width: 100,
+        height: 100,
+    },
+    heading: {
+        marginTop: 18,
+    },
+    subheading: {
+        marginTop: 4,
+    },
+    strong: {
+        fontFamily: Fonts.semiBold,
     },
     card: {
-        flex: 1,
-        width: "100%",
-        borderTopLeftRadius: 32,
-        borderTopRightRadius: 32,
-        paddingHorizontal: 28,
-           borderWidth:1,
-        borderBottomWidth:0,
-        borderColor:"#B4B4B4",
-        paddingTop: 40,
-        marginTop: -32,
+        marginHorizontal: 16,
+        marginTop: -BAND_OVERLAP,
     },
     errorBox: {
-        borderRadius: 10,
-        borderWidth: 1,
-        padding: 12,
+        flexDirection: "row",
+        alignItems: "flex-start",
+        gap: 10,
+        borderRadius: Radius.sm,
+        paddingVertical: 12,
+        paddingHorizontal: 14,
         marginBottom: 16,
     },
-    cardTitle: {
-        textAlign: "center",
-        marginBottom: 12,
+    errorText: {
+        flex: 1,
     },
-    subtitle: {
-        textAlign: "center",
-        marginBottom: 32,
+    field: { marginBottom: 20 },
+    countryRow: {
+        flexDirection: "row",
+        alignItems: "center",
     },
-    field: { marginBottom: 32 },
     countryPickerTrigger: {
         flexDirection: "row",
         alignItems: "center",
         gap: 6,
     },
+    flag: {
+        fontSize: 20,
+    },
+    dialCode: {
+        fontFamily: Fonts.semiBold,
+        fontSize: 17,
+    },
     divider: {
         width: 1,
         height: 24,
-        backgroundColor: "#D1D5DB",
-        marginHorizontal: 12,
+        marginLeft: 12,
+        marginRight: 2,
     },
-    primaryButton: {
-        borderRadius: 16,
-        marginBottom: 12,
-    },
-    otpWrapper: { marginBottom: 32 },
+    otpWrapper: { marginBottom: 16 },
     resendRow: {
         flexDirection: "row",
+        flexWrap: "wrap",
+        alignItems: "center",
+        gap: 4,
+        marginBottom: 20,
+    },
+    resendPill: {
+        height: 36,
+        paddingHorizontal: 14,
+        borderRadius: Radius.pill,
         justifyContent: "center",
         alignItems: "center",
-        marginBottom: 32,
+    },
+    resendText: {
+        fontFamily: Fonts.semiBold,
     },
     switchRow: {
         flexDirection: "row",
+        flexWrap: "wrap",
         justifyContent: "center",
         alignItems: "center",
-        marginTop: 12,
+        marginTop: 20,
+        paddingHorizontal: 20,
     },
 });

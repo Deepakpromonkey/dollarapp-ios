@@ -2,6 +2,10 @@ import AppButton from "@/components/AppButton";
 import AppText from "@/components/AppText";
 import PhotoCaptureModal from "@/components/PhotoCaptureModal";
 import RetryNotice from "@/components/loads/RetryNotice";
+import Card from "@/components/ui/Card";
+import IconBadge from "@/components/ui/IconBadge";
+import { Fonts } from "@/constants/fonts";
+import { Radius } from "@/constants/theme";
 import { useAppTheme } from "@/hooks/useAppTheme";
 import { invalidate } from "@/lib/invalidate";
 import { friendlyError, loadApi } from "@/lib/loadApi";
@@ -24,10 +28,15 @@ import {
 interface Props {
     shipmentUuid: string;
     stopId: number;
-    /** Shown above the questions, e.g. "Pickup · Detroit Yard". */
+    /** Shown above the questions, e.g. the stop's name. */
     title?: string;
     /** Called after a successful save, so the parent can re-check gating. */
     onSaved?: (outstanding: number) => void;
+    /**
+     * Drawn as its own white card, for a page (the load screen). Left off
+     * inside another card (the trip's stop card), where it sits flat.
+     */
+    card?: boolean;
 }
 
 type LocalImage = { uri: string; name: string; type: string };
@@ -44,6 +53,7 @@ export default function StopEventsCard({
     stopId,
     title,
     onSaved,
+    card = false,
 }: Props) {
     const theme = useAppTheme();
 
@@ -205,8 +215,12 @@ export default function StopEventsCard({
     };
 
     if (loading) {
-        return (
-            <View style={[styles.card, { backgroundColor: theme.card }]}>
+        return card ? (
+            <Card style={styles.loadingCard}>
+                <ActivityIndicator color={theme.primaryButton} />
+            </Card>
+        ) : (
+            <View style={styles.inline}>
                 <ActivityIndicator color={theme.primaryButton} />
             </View>
         );
@@ -218,7 +232,7 @@ export default function StopEventsCard({
                 title="Couldn't load the questions"
                 message={loadError}
                 onRetry={load}
-                style={styles.notice}
+                style={card ? undefined : styles.notice}
             />
         );
     }
@@ -227,38 +241,44 @@ export default function StopEventsCard({
         return null;
     }
 
-    return (
-        <View style={[styles.card, { backgroundColor: theme.card }]}>
+    const content = (
+        <>
             <View style={styles.header}>
-                <MaterialCommunityIcons
-                    name="clipboard-check-outline"
-                    size={18}
-                    color={theme.primaryButton}
+                <IconBadge
+                    icon="clipboard-check-outline"
+                    tone={missingRequired.length > 0 ? "amber" : "green"}
                 />
-                <AppText
-                    variant="label"
-                    style={{ color: theme.text, fontWeight: "700", flex: 1 }}>
-                    {title ?? "Questions from your broker"}
-                </AppText>
+                <View style={styles.headerText}>
+                    <AppText variant="label" style={{ color: theme.text }}>
+                        {title ?? "Questions from your broker"}
+                    </AppText>
+                    <AppText
+                        variant="caption"
+                        style={{
+                            color:
+                                missingRequired.length > 0
+                                    ? theme.warningText
+                                    : theme.successText,
+                            fontFamily: Fonts.medium,
+                        }}>
+                        {missingRequired.length > 0
+                            ? `${missingRequired.length} answer${missingRequired.length === 1 ? "" : "s"} still needed before you can continue.`
+                            : "All required answers are in."}
+                    </AppText>
+                </View>
             </View>
 
-            <AppText
-                variant="caption"
-                style={{ color: theme.secondaryText, marginBottom: 14 }}>
-                {missingRequired.length > 0
-                    ? `${missingRequired.length} answer${missingRequired.length === 1 ? "" : "s"} still needed before you can continue.`
-                    : "All required answers are in."}
-            </AppText>
+            <View style={[styles.divider, { backgroundColor: theme.border }]} />
 
             {events.map((event) => (
                 <View key={event.id} style={styles.field}>
                     <View style={styles.labelRow}>
                         <AppText
-                            variant="label1"
+                            variant="label"
                             style={{ color: theme.text, flex: 1 }}>
                             {event.question}
                             {event.required ? (
-                                <AppText variant="label1" style={{ color: theme.err }}>
+                                <AppText variant="label" style={{ color: theme.err }}>
                                     {" *"}
                                 </AppText>
                             ) : null}
@@ -266,8 +286,8 @@ export default function StopEventsCard({
                         {event.answered && (
                             <MaterialCommunityIcons
                                 name="check-circle"
-                                size={16}
-                                color={theme.secondaryButton}
+                                size={20}
+                                color={theme.success}
                             />
                         )}
                     </View>
@@ -286,19 +306,30 @@ export default function StopEventsCard({
                                                 [event.id]: option,
                                             }))
                                         }
-                                        style={[
+                                        accessibilityRole="button"
+                                        accessibilityState={{ selected }}
+                                        style={({ pressed }) => [
                                             styles.yesNoButton,
                                             {
                                                 backgroundColor: selected
                                                     ? theme.primaryButton
-                                                    : theme.cardSecondary,
+                                                    : theme.card,
+                                                borderColor: selected
+                                                    ? theme.primaryButton
+                                                    : theme.border,
+                                                opacity: pressed ? 0.85 : 1,
                                             },
                                         ]}>
+                                        <MaterialCommunityIcons
+                                            name={option === "yes" ? "check" : "close"}
+                                            size={18}
+                                            color={selected ? theme.onPrimary : theme.secondaryText}
+                                        />
                                         <AppText
-                                            variant="label1"
+                                            variant="label"
                                             style={{
                                                 color: selected
-                                                    ? "#FFFFFF"
+                                                    ? theme.onPrimary
                                                     : theme.text,
                                             }}>
                                             {option === "yes" ? "Yes" : "No"}
@@ -313,10 +344,7 @@ export default function StopEventsCard({
                                 onPress={() => setCameraFor(event.id)}
                                 // Locked while saving: the save clears photos when it lands.
                                 disabled={saving}
-                                style={[
-                                    styles.imagePicker,
-                                    { backgroundColor: theme.cardSecondary },
-                                ]}>
+                                style={styles.imagePicker}>
                                 {images[event.id] || event.answer_image_url ? (
                                     <Image
                                         source={{
@@ -327,18 +355,31 @@ export default function StopEventsCard({
                                         style={styles.preview}
                                     />
                                 ) : (
-                                    <>
-                                        <MaterialCommunityIcons
-                                            name="camera-plus-outline"
-                                            size={22}
-                                            color={theme.secondaryText}
-                                        />
+                                    <View
+                                        style={[
+                                            styles.photoEmpty,
+                                            {
+                                                backgroundColor: theme.accentTint,
+                                                borderColor: theme.accent,
+                                            },
+                                        ]}>
+                                        <View
+                                            style={[
+                                                styles.photoIcon,
+                                                { backgroundColor: theme.card },
+                                            ]}>
+                                            <MaterialCommunityIcons
+                                                name="camera-plus-outline"
+                                                size={24}
+                                                color={theme.accentText}
+                                            />
+                                        </View>
                                         <AppText
-                                            variant="caption"
-                                            style={{ color: theme.secondaryText }}>
+                                            variant="label"
+                                            style={{ color: theme.accentText }}>
                                             Take a photo
                                         </AppText>
-                                    </>
+                                    </View>
                                 )}
                             </Pressable>
                             <Pressable
@@ -348,7 +389,11 @@ export default function StopEventsCard({
                                 style={[styles.photosLink, saving && { opacity: 0.4 }]}>
                                 <AppText
                                     variant="caption"
-                                    style={{ color: theme.primaryButton, fontWeight: "600" }}>
+                                    style={{
+                                        color: theme.accentText,
+                                        fontFamily: Fonts.semiBold,
+                                        textAlign: "center",
+                                    }}>
                                     {images[event.id] || event.answer_image_url
                                         ? "Retake by tapping the photo, or choose from your photos"
                                         : "or choose from your photos"}
@@ -374,7 +419,8 @@ export default function StopEventsCard({
                             style={[
                                 styles.input,
                                 {
-                                    backgroundColor: theme.cardSecondary,
+                                    backgroundColor: theme.card,
+                                    borderColor: theme.border,
                                     color: theme.text,
                                 },
                                 event.answer_type === "textarea" && styles.textarea,
@@ -387,7 +433,7 @@ export default function StopEventsCard({
             {error && (
                 <AppText
                     variant="caption"
-                    style={{ color: theme.err, marginBottom: 10 }}>
+                    style={{ color: theme.dangerText, marginBottom: 12 }}>
                     {error}
                 </AppText>
             )}
@@ -417,69 +463,112 @@ export default function StopEventsCard({
                 }}
                 onClose={() => setCameraFor(null)}
             />
-        </View>
+        </>
     );
+
+    return card ? <Card>{content}</Card> : <View style={styles.inline}>{content}</View>;
 }
 
+/*
+| On the load screen it is a white card of its own. Inside the trip's stop
+| card it has no box (that card pulls it out by 16 to its own edges), so the
+| same questions sit flat there. Either way: the checklist badge and where the
+| answers stand, white fields with a thin edge like every input, blue
+| Yes / No, a dashed blue box for photos and the big blue save button.
+*/
 const styles = StyleSheet.create({
-    card: {
-        borderRadius: 16,
-        padding: 16,
-        marginBottom: 20,
+    inline: {
+        paddingHorizontal: 16,
+        paddingVertical: 8,
+        marginBottom: 8,
     },
+    loadingCard: {
+        alignItems: "center",
+        paddingVertical: 24,
+    },
+    /* Lines up with the questions, which sit 16 in. */
     notice: {
+        marginHorizontal: 16,
         marginBottom: 20,
     },
     header: {
         flexDirection: "row",
         alignItems: "center",
-        gap: 8,
-        marginBottom: 6,
+        gap: 12,
+    },
+    headerText: {
+        flex: 1,
+        minWidth: 0,
+        gap: 2,
+    },
+    divider: {
+        height: StyleSheet.hairlineWidth,
+        marginVertical: 16,
     },
     field: {
-        marginBottom: 16,
+        marginBottom: 22,
     },
     labelRow: {
         flexDirection: "row",
         alignItems: "center",
         gap: 8,
-        marginBottom: 8,
+        marginBottom: 10,
     },
     input: {
-        borderRadius: 10,
-        paddingHorizontal: 12,
-        paddingVertical: 10,
-        fontSize: 15,
+        minHeight: 52,
+        borderRadius: Radius.sm,
+        borderWidth: 1,
+        paddingHorizontal: 16,
+        paddingVertical: 14,
+        fontFamily: Fonts.medium,
+        fontSize: 16,
     },
     textarea: {
-        minHeight: 88,
+        minHeight: 104,
         textAlignVertical: "top",
     },
     yesNoRow: {
         flexDirection: "row",
-        gap: 10,
+        gap: 12,
     },
     yesNoButton: {
         flex: 1,
-        borderRadius: 10,
-        paddingVertical: 11,
-        alignItems: "center",
-    },
-    imagePicker: {
-        borderRadius: 10,
-        paddingVertical: 18,
+        height: 50,
+        borderRadius: Radius.sm,
+        borderWidth: 1,
+        flexDirection: "row",
         alignItems: "center",
         justifyContent: "center",
         gap: 6,
     },
+    imagePicker: {
+        borderRadius: Radius.lg,
+        overflow: "hidden",
+    },
+    photoEmpty: {
+        paddingVertical: 22,
+        alignItems: "center",
+        justifyContent: "center",
+        gap: 10,
+        borderRadius: Radius.lg,
+        borderWidth: 1.5,
+        borderStyle: "dashed",
+    },
+    photoIcon: {
+        width: 48,
+        height: 48,
+        borderRadius: 24,
+        alignItems: "center",
+        justifyContent: "center",
+    },
     preview: {
         width: "100%",
-        height: 160,
-        borderRadius: 8,
+        height: 180,
+        borderRadius: Radius.lg,
         resizeMode: "cover",
     },
     photosLink: {
         alignSelf: "center",
-        marginTop: 8,
+        marginTop: 12,
     },
 });

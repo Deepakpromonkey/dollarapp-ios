@@ -1,16 +1,18 @@
+import { Fonts } from "@/constants/fonts";
+import { Radius } from "@/constants/theme";
 import AppText from "@/components/AppText";
 import LoadDrawer from "@/components/LoadDrawer";
 import LoadHeader from "@/components/LoadHeader";
 import RetryNotice from "@/components/loads/RetryNotice";
 import ShipmentCard from "@/components/loads/ShipmentCard";
-import PageHeader from "@/components/PageHeader";
 import SectionHeader from "@/components/SectionHeader";
-import { useThemeContext } from "@/context/ThemeContext";
+import Card from "@/components/ui/Card";
+import HeroHeader from "@/components/ui/HeroHeader";
+import IconBadge from "@/components/ui/IconBadge";
 import { useAppTheme } from "@/hooks/useAppTheme";
 import { useRefreshOnFocusAndForeground } from "@/hooks/useRefreshOnFocusAndForeground";
 import { useShipments } from "@/hooks/useShipments";
 import type { Shipment } from "@/types/shipment";
-import MaterialIcons from "@expo/vector-icons/build/MaterialIcons";
 import { router } from "expo-router";
 import { useCallback, useState } from "react";
 import {
@@ -18,16 +20,12 @@ import {
     Pressable,
     RefreshControl,
     ScrollView,
-    StatusBar,
     StyleSheet,
     View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function LoadsScreen() {
     const theme = useAppTheme();
-    // The status bar icons follow the theme: forced dark, they vanished on the dark theme.
-    const { isDark } = useThemeContext();
     const [drawerOpen, setDrawerOpen] = useState(false);
     const { active, upcoming, past, loading, error, refresh } = useShipments();
     const [pulling, setPulling] = useState(false);
@@ -62,19 +60,21 @@ export default function LoadsScreen() {
         if (loading && loads.length === 0) {
             return (
                 <ActivityIndicator
-                    color={theme.primaryButton}
-                    style={{ marginVertical: 12 }}
+                    color={theme.text}
+                    style={{ marginVertical: 16 }}
                 />
             );
         }
 
+        // A quiet card the size of a row, so an empty section keeps its shape.
         if (loads.length === 0) {
             return (
-                <AppText
-                    variant="caption"
-                    style={[styles.empty, { color: theme.secondaryText }]}>
-                    {emptyLabel}
-                </AppText>
+                <Card style={styles.empty}>
+                    <IconBadge icon="truck-outline" tone="grey" />
+                    <AppText variant="label1" style={{ color: theme.secondaryText, flex: 1 }}>
+                        {emptyLabel}
+                    </AppText>
+                </Card>
             );
         }
 
@@ -89,129 +89,121 @@ export default function LoadsScreen() {
     };
 
     return (
-        <View style={{ flex: 1 }}>
-            <SafeAreaView
-                edges={["top"]}
-                style={[styles.container, { backgroundColor: theme.card }]}>
-                <StatusBar
-                    backgroundColor={theme.card}
-                    barStyle={isDark ? "light-content" : "dark-content"}
-                />
-                <View
-                    style={[
-                        styles.inner,
-                        { backgroundColor: theme.background },
-                    ]}>
-                    <LoadHeader
-                        title="Load Identifier"
-                        live
-                        onMenuPress={() => setDrawerOpen(true)}
+        <View style={[styles.container, { backgroundColor: theme.headerBg }]}>
+            <HeroHeader
+                bar={<LoadHeader onBlue onMenuPress={() => setDrawerOpen(true)} />}
+                title="Loads"
+                subtitle="Manage your current and upcoming transport schedule."
+                overlap={SHEET_OVERLAP}>
+                {/* How many loads are live and coming up, at a glance. */}
+                {!nothingLoaded ? (
+                    <View style={styles.summary}>
+                        <View style={[styles.summaryPill, { backgroundColor: theme.headerButton }]}>
+                            <AppText style={[styles.summaryValue, { color: theme.onHeader }]}>
+                                {active.length}
+                            </AppText>
+                            <AppText style={[styles.summaryLabel, { color: theme.onHeaderMuted }]}>
+                                active
+                            </AppText>
+                        </View>
+                        <View style={[styles.summaryPill, { backgroundColor: theme.headerButton }]}>
+                            <AppText style={[styles.summaryValue, { color: theme.onHeader }]}>
+                                {upcoming.length}
+                            </AppText>
+                            <AppText style={[styles.summaryLabel, { color: theme.onHeaderMuted }]}>
+                                upcoming
+                            </AppText>
+                        </View>
+                    </View>
+                ) : null}
+            </HeroHeader>
+
+            {/* A rounded sheet over the band; the band stays put while this scrolls. */}
+            <ScrollView
+                style={[styles.sheet, { backgroundColor: theme.background }]}
+                contentContainerStyle={styles.content}
+                showsVerticalScrollIndicator={false}
+                refreshControl={
+                    <RefreshControl
+                        refreshing={pulling}
+                        onRefresh={onPull}
+                        tintColor={theme.primaryButton}
                     />
+                }>
+                {error ? (
+                    <RetryNotice
+                        title={
+                            nothingLoaded
+                                ? "Couldn't get your loads"
+                                : "Couldn't update your loads"
+                        }
+                        message={error}
+                        onRetry={onPull}
+                        busy={pulling}
+                        style={styles.notice}
+                    />
+                ) : upcoming.length > 0 ? (
+                    <View
+                        style={[
+                            styles.banner,
+                            { backgroundColor: theme.accentTint },
+                        ]}>
+                        <IconBadge icon="check-decagram" tone="brand" style={{ backgroundColor: theme.card }} />
+                        <AppText
+                            variant="label"
+                            style={{ color: theme.text, flex: 1 }}>
+                            Your next scheduled load is ready.
+                        </AppText>
+                    </View>
+                ) : null}
 
-                    <ScrollView
-                        contentContainerStyle={styles.content}
-                        showsVerticalScrollIndicator={false}
-                        refreshControl={
-                            <RefreshControl
-                                refreshing={pulling}
-                                onRefresh={onPull}
-                                tintColor={theme.primaryButton}
-                            />
-                        }>
-                        <PageHeader
-                            title="Loads"
-                            subtitle="Manage your current and upcoming transport schedule."
-                        />
+                {showSections && (
+                    <>
+                        <View style={styles.section}>
+                            <SectionHeader label="Active" dot="accent" />
+                            <View style={styles.list}>{renderLoads(activePreview, "No active loads", true)}</View>
+                        </View>
 
-                        {error ? (
-                            <RetryNotice
-                                title={
-                                    nothingLoaded
-                                        ? "Couldn't get your loads"
-                                        : "Couldn't update your loads"
+                        <View style={styles.section}>
+                            <SectionHeader
+                                label="Upcoming"
+                                right={
+                                    <Pressable
+                                        onPress={() =>
+                                            router.push("/loads/upcoming")
+                                        }
+                                        hitSlop={8}>
+                                        <AppText
+                                            variant="label"
+                                            style={{ color: theme.accentText }}>
+                                            See all
+                                        </AppText>
+                                    </Pressable>
                                 }
-                                message={error}
-                                onRetry={onPull}
-                                busy={pulling}
-                                style={styles.notice}
                             />
-                        ) : upcoming.length > 0 ? (
-                            <View
-                                style={[
-                                    styles.banner,
-                                    { backgroundColor: theme.card },
-                                ]}>
-                                <MaterialIcons
-                                    name="verified"
-                                    size={22}
-                                    color={theme.primaryButton}
-                                />
-                                <AppText
-                                    variant="caption"
-                                    style={{
-                                        color: theme.text,
-                                        flex: 1,
-                                        lineHeight: 20,
-                                    }}>
-                                    Your next scheduled load is ready.
-                                </AppText>
-                            </View>
-                        ) : null}
+                            <View style={styles.list}>{renderLoads(upcomingPreview, "No upcoming loads")}</View>
+                        </View>
 
-                        {showSections && (
-                            <>
-                                <SectionHeader label="Active" dot="accent" />
-                                <View style={styles.section}>
-                                    {renderLoads(activePreview, "No active loads", true)}
-                                </View>
-
-                                <SectionHeader
-                                    label="Upcoming"
-                                    right={
-                                        <Pressable
-                                            onPress={() =>
-                                                router.push("/loads/upcoming")
-                                            }
-                                            hitSlop={8}>
-                                            <AppText
-                                                variant="caption"
-                                                style={{
-                                                    color: theme.primaryButton,
-                                                }}>
-                                                See All
-                                            </AppText>
-                                        </Pressable>
-                                    }
-                                />
-                                <View style={styles.section}>
-                                    {renderLoads(upcomingPreview, "No upcoming loads")}
-                                </View>
-
-                                <SectionHeader
-                                    label="Past"
-                                    right={
-                                        <Pressable
-                                            onPress={() => router.push("/loads/past")}
-                                            hitSlop={8}>
-                                            <AppText
-                                                variant="caption"
-                                                style={{
-                                                    color: theme.primaryButton,
-                                                    fontWeight: "600",
-                                                }}>
-                                                See All
-                                            </AppText>
-                                        </Pressable>
-                                    }
-                                />
-                                <View style={styles.section}>
-                                    {renderLoads(pastPreview, "No past loads")}
-                                </View>
-                            </>
-                        )}
-                    </ScrollView>
-                </View>
-            </SafeAreaView>
+                        <View style={styles.section}>
+                            <SectionHeader
+                                label="Past"
+                                right={
+                                    <Pressable
+                                        onPress={() => router.push("/loads/past")}
+                                        hitSlop={8}>
+                                        <AppText
+                                            variant="label"
+                                            style={{ color: theme.accentText }}>
+                                            See all
+                                        </AppText>
+                                    </Pressable>
+                                }
+                            />
+                            <View style={styles.list}>{renderLoads(pastPreview, "No past loads")}</View>
+                        </View>
+                    </>
+                )}
+            </ScrollView>
 
             <LoadDrawer
                 visible={drawerOpen}
@@ -221,24 +213,57 @@ export default function LoadsScreen() {
     );
 }
 
+/* How far the rounded sheet reaches up over the blue band. */
+const SHEET_OVERLAP = 24;
+
 const styles = StyleSheet.create({
     container: {
         flex: 1,
     },
-    inner: {
+    summary: {
+        flexDirection: "row",
+        gap: 8,
+        paddingHorizontal: 20,
+        paddingTop: 14,
+    },
+    summaryPill: {
+        flexDirection: "row",
+        alignItems: "baseline",
+        gap: 5,
+        paddingHorizontal: 12,
+        paddingVertical: 6,
+        borderRadius: Radius.pill,
+    },
+    summaryValue: {
+        fontFamily: Fonts.bold,
+        fontSize: 15,
+        lineHeight: 20,
+    },
+    summaryLabel: {
+        fontFamily: Fonts.medium,
+        fontSize: 13,
+        lineHeight: 18,
+    },
+    sheet: {
         flex: 1,
+        marginTop: -SHEET_OVERLAP,
+        borderTopLeftRadius: Radius.sheet,
+        borderTopRightRadius: Radius.sheet,
     },
     content: {
-        paddingBottom: 120,
-        paddingHorizontal: 20,
+        paddingTop: 20,
+        paddingBottom: 32,
+        paddingHorizontal: 16,
     },
     notice: {
         marginBottom: 24,
     },
+    /* "Your next load is ready": a soft blue strip, like a delivery app's promo banner. */
     banner: {
         marginBottom: 24,
-        borderRadius: 14,
-        padding: 16,
+        borderRadius: Radius.lg,
+        paddingHorizontal: 14,
+        paddingVertical: 14,
         flexDirection: "row",
         alignItems: "center",
         gap: 12,
@@ -246,8 +271,12 @@ const styles = StyleSheet.create({
     section: {
         marginBottom: 24,
     },
+    list: {
+        gap: 12,
+    },
     empty: {
-        textAlign: "center",
-        paddingVertical: 12,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 12,
     },
 });

@@ -1,3 +1,5 @@
+import { LightTheme, Palette } from "@/constants/theme";
+
 export type ItemStatus = "verified" | "pending" | "required";
 
 export interface VerifyStatusData {
@@ -44,13 +46,13 @@ export const identityTiles: VerifyTileData[] = [
         id: "cdl",
         title: "Driver License (CDL)",
         status: "pending",
-        badge: { label: "VERIFY", color: "#2563EB", bg: "#2563EB18" },
+        badge: { label: "VERIFY", color: Palette.brandBlue, bg: `${Palette.brandBlue}1A` },
     },
     {
         id: "photo",
         title: "Profile Photo",
         status: "required",
-        badge: { label: "REQUIRED", color: "#9CA3AF", bg: "#9CA3AF22" },
+        badge: { label: "REQUIRED", color: LightTheme.secondaryText, bg: LightTheme.cardSecondary },
     },
 ];
 

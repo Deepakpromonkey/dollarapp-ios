@@ -1,4 +1,5 @@
 import { LINKS } from "@/constants/links";
+import { Palette } from "@/constants/theme";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 
 export interface BadgeConfig {
@@ -48,10 +49,11 @@ export const accountTiles: ProfileTileData[] = [
         id: "personal",
         icon: "account-outline",
         title: "Personal Info",
+         // Brand blue; the profile screen shows it in the theme's link colors.
          badge: {
              label: "Manage Identity",
-            color: "#2563EB",
-            bg: "#2563EB18",
+            color: Palette.brandBlue,
+            bg: `${Palette.brandBlue}1A`,
         },
     },
     {

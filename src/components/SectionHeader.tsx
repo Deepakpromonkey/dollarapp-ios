@@ -13,7 +13,7 @@ export default function SectionHeader({ label, right, dot }: SectionHeaderProps)
     const theme = useAppTheme();
 
     const dotColor =
-        dot === "accent" ? theme.primaryButton : theme.secondaryText;
+        dot === "accent" ? theme.success : theme.secondaryText;
 
     return (
         <View style={styles.container}>
@@ -23,16 +23,7 @@ export default function SectionHeader({ label, right, dot }: SectionHeaderProps)
                         style={[styles.dot, { backgroundColor: dotColor }]}
                     />
                 )}
-                <AppText
-                    variant="caption"
-                    style={{
-                        color: dot === "accent"
-                            ? theme.primaryButton
-                            : theme.secondaryText,
-                        
-                       
-                        textTransform: "uppercase",
-                    }}>
+                <AppText variant="h3" style={{ color: theme.text }}>
                     {label}
                 </AppText>
             </View>
@@ -46,8 +37,7 @@ const styles = StyleSheet.create({
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "space-between",
-        // paddingHorizontal: 20,
-        marginBottom: 12,
+        marginBottom: 10,
     },
     labelRow: {
         flexDirection: "row",
@@ -55,8 +45,8 @@ const styles = StyleSheet.create({
         gap: 6,
     },
     dot: {
-        width: 7,
-        height: 7,
+        width: 8,
+        height: 8,
         borderRadius: 4,
     },
 });

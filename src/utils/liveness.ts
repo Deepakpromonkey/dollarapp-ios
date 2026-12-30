@@ -61,38 +61,38 @@ export function livenessBadge(state: LivenessState, primaryColor: string): Liven
     switch (state) {
         case "approved":
             return {
-                label: "ID VERIFIED",
-                tileLabel: "VERIFIED",
+                label: "ID verified",
+                tileLabel: "Verified",
                 icon: "shield-check",
-                color: "#22C55E",
-                bg: "#22C55E18",
-                border: "#22C55E30",
+                color: "#0B7F45",
+                bg: "#12A15018",
+                border: "#12A15030",
                 actionable: false,
             };
         case "in_review":
             return {
-                label: "ID IN REVIEW",
-                tileLabel: "IN REVIEW",
+                label: "ID in review",
+                tileLabel: "In review",
                 icon: "clock-outline",
-                color: "#F59E0B",
-                bg: "#F59E0B18",
-                border: "#F59E0B30",
+                color: "#9A5B00",
+                bg: "#E5A00018",
+                border: "#E5A00030",
                 actionable: true,
             };
         case "declined":
             return {
-                label: "ID DECLINED · RETRY",
-                tileLabel: "RETRY",
+                label: "ID declined, try again",
+                tileLabel: "Try again",
                 icon: "alert-circle-outline",
-                color: "#EF4444",
-                bg: "#EF444418",
-                border: "#EF444430",
+                color: "#D7261E",
+                bg: "#D7261E18",
+                border: "#D7261E30",
                 actionable: true,
             };
         case "unverified":
             return {
-                label: "VERIFY ID",
-                tileLabel: "VERIFY",
+                label: "Verify ID",
+                tileLabel: "Verify",
                 icon: "shield-alert-outline",
                 color: primaryColor,
                 bg: `${primaryColor}18`,

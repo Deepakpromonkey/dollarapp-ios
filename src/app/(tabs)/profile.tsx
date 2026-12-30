@@ -1,14 +1,16 @@
 import AppHeader from "@/components/AppHeader";
 import AppText from "@/components/AppText";
-import PageHeader from "@/components/PageHeader";
 import AvatarPickerSheet from "@/components/profile/AvatarPickerSheet";
 import ProfileActivityCard, { ProfileActivityItem } from "@/components/profile/ProfileActivityCard";
-import ProfileHeroCard from "@/components/profile/ProfileHeroCard";
+import ProfileHeroCard, { livenessChipColors } from "@/components/profile/ProfileHeroCard";
 import CdlViewerModal from "@/components/profile/CdlViewerModal";
 import DeleteAccountModal from "@/components/profile/DeleteAccountModal";
 import RowItem from "@/components/shared/RowItem";
 import TileCard, { type TileCardBadge } from "@/components/shared/TileCard";
-import VerificationSectionHeader from "@/components/verification/VerificationSectionHeader";
+import Card from "@/components/ui/Card";
+import Chip from "@/components/ui/Chip";
+import HeroHeader from "@/components/ui/HeroHeader";
+import IconBadge from "@/components/ui/IconBadge";
 import { useAuth } from "@/context/AuthContext";
 import {
     accountRows,
@@ -18,7 +20,7 @@ import {
     type ProfileRowData,
     type ProfileTileData,
 } from "@/data/profileData";
-import { useThemeContext } from "@/context/ThemeContext";
+import { Radius } from "@/constants/theme";
 import { useAppTheme } from "@/hooks/useAppTheme";
 import { useDriverProfile } from "@/hooks/useDriverProfile";
 import { useLivenessVerification } from "@/hooks/useLivenessVerification";
@@ -39,7 +41,6 @@ import {
     ActivityIndicator,
     RefreshControl,
     ScrollView,
-    StatusBar,
     StyleSheet,
     View,
     Platform,
@@ -48,11 +49,8 @@ import {
     Pressable,
     Animated
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 
 const S3_BASE_URL = "https://dollartraq.s3.us-east-2.amazonaws.com/";
-
-const NEUTRAL_BADGE = { color: "#9CA3AF", bg: "#9CA3AF18" };
 
 /* What /driver/complete-profile adds to the screen beyond /driver/profile. */
 interface CompleteProfileExtras {
@@ -64,8 +62,7 @@ interface CompleteProfileExtras {
 
 export default function ProfileScreen() {
     const theme = useAppTheme();
-    // The status bar icons follow the theme: forced dark, they vanished on the dark theme.
-    const { isDark } = useThemeContext();
+    // The status bar is left to HeroHeader: white icons on the blue band.
     const { user, logout, updateDriver } = useAuth();
 
     const {
@@ -311,26 +308,30 @@ export default function ProfileScreen() {
         }
     }, [livenessState, checkLiveness, verifyLiveness]);
 
+    // A plain grey chip on the white tiles, like the shared Chip's grey tone.
+    const neutralBadge = { color: theme.secondaryText, bg: theme.cardSecondary };
+
     const tileBadge = (id: ProfileTileData["id"], fallback?: TileCardBadge): TileCardBadge | undefined => {
         switch (id) {
             case "verification": {
                 if (!livenessState) return undefined;
                 const badge = livenessBadge(livenessState, theme.primaryButton);
-                return { label: badge.tileLabel, color: badge.color, bg: badge.bg };
+                return { label: badge.tileLabel, ...livenessChipColors(livenessState, theme) };
             }
             case "license":
                 // Photos the driver sent at signup. Nobody has checked them, so "on file", not "verified".
                 if (!extras) return undefined;
                 return extras.cdlFront || extras.cdlBack
-                    ? { label: "ON FILE", color: theme.primaryButton, bg: `${theme.primaryButton}18` }
-                    : { label: "NOT ADDED", ...NEUTRAL_BADGE };
+                    ? { label: "On file", color: theme.accentText, bg: theme.accentTint }
+                    : { label: "Not added", ...neutralBadge };
             case "equipment":
                 if (!extras) return undefined;
                 return extras.equipmentChecks > 0
-                    ? { label: "VERIFIED", color: "#22C55E", bg: "#22C55E18" }
-                    : { label: "NONE YET", ...NEUTRAL_BADGE };
+                    ? { label: "Verified", color: theme.successText, bg: theme.successTint }
+                    : { label: "None yet", ...neutralBadge };
             default:
-                return fallback;
+                // The data file's chip, in the theme's link colors so it reads in dark mode too.
+                return fallback && { ...fallback, color: theme.accentText, bg: theme.accentTint };
         }
     };
 
@@ -419,239 +420,284 @@ export default function ProfileScreen() {
         }
     };
 
-    const renderTile = (tile: ProfileTileData, iconSize: number) => (
+    const renderTile = (tile: ProfileTileData) => (
         <TileCard
-            icon={<MaterialCommunityIcons name={tile.icon} size={iconSize} color={theme.primaryButton} />}
+            icon={tile.icon}
             title={tile.title}
             badge={tileBadge(tile.id, tile.badge)}
             onPress={() => handleTilePress(tile.id)}
         />
     );
 
+    // "Version 1.6.1 · built-in" as separate grey chips.
+    const versionParts = appVersionLabel().split(" · ");
+
     return (
-        <SafeAreaView
-            edges={["top"]}
-            style={[styles.screen, { backgroundColor: theme.card }]}>
-            <StatusBar backgroundColor={theme.card} barStyle={isDark ? "light-content" : "dark-content"} />
-            <View style={[styles.inner, { backgroundColor: theme.background }]}>
-                <AppHeader appName="DollarTraq" />
-
-                <ScrollView
-                    style={styles.scrollView}
-                    contentContainerStyle={styles.content}
-                    showsVerticalScrollIndicator={false}
-                    refreshControl={
-                        <RefreshControl
-                            refreshing={pulling}
-                            onRefresh={handlePullToRefresh}
-                            tintColor={theme.primaryButton}
-                            colors={[theme.primaryButton]}
+        <View style={[styles.screen, { backgroundColor: theme.headerBg }]}>
+            {/* The blue band: the menu and the bell, then who is signed in. */}
+            <HeroHeader bar={<AppHeader appName="" onBlue />} overlap={SHEET_OVERLAP}>
+                {profileLoading ? (
+                    <View style={styles.heroLoader}>
+                        <ActivityIndicator
+                            size="small"
+                            color={theme.onHeader}
                         />
-                    }>
-                    <PageHeader
-                        title="Profile"
-                        subtitle="Manage your account"
-                    />
-
-                    {profileLoading ? (
-                        <View style={styles.loaderCard}>
-                            <ActivityIndicator
-                                size="small"
-                                color={theme.primaryButton}
-                            />
-                        </View>
-                    ) : (
-                        <ProfileHeroCard
-                            name={fullName || user?.name || ""}
-                            role={role}
-                            company={profile?.carrier_name ?? user?.carrierName ?? ""}
-                            avatarUri={avatarUri}
-                            liveness={livenessState}
-                            onLivenessPress={handleLivenessPress}
-                            livenessBusy={livenessBusy}
-                            isUploading={isUploading}
-                            onEditAvatar={() => setPickerVisible(true)}
-                            onAvatarPress={() => {
-                                if (avatarUri) setViewerVisible(true);
-                            }}
-                        />
-                    )}
-
-                    <VerificationSectionHeader title="Account Management" />
-
-                    <View style={[styles.tilesCard]}>
-                        {Array.from({
-                            length: Math.ceil(accountTiles.length / 2),
-                        }).map((_, rowIdx) => {
-                            const left = accountTiles[rowIdx * 2];
-                            const right = accountTiles[rowIdx * 2 + 1];
-                            return (
-                                <View key={rowIdx} style={styles.tileGrid}>
-                                    {renderTile(left, 20)}
-                                    {right ? (
-                                        renderTile(right, 22)
-                                    ) : (
-                                        <View style={{ flex: 1 }} />
-                                    )}
-                                </View>
-                            );
-                        })}
                     </View>
+                ) : (
+                    <ProfileHeroCard
+                        name={fullName || user?.name || ""}
+                        role={role}
+                        company={profile?.carrier_name ?? user?.carrierName ?? ""}
+                        email={profile?.email || undefined}
+                        phone={profile?.phone || undefined}
+                        avatarUri={avatarUri}
+                        liveness={livenessState}
+                        onLivenessPress={handleLivenessPress}
+                        livenessBusy={livenessBusy}
+                        isUploading={isUploading}
+                        onEditAvatar={() => setPickerVisible(true)}
+                        onAvatarPress={() => {
+                            if (avatarUri) setViewerVisible(true);
+                        }}
+                    />
+                )}
+            </HeroHeader>
 
-                    {accountRows.map((row) => (
+            {/* A rounded sheet over the band; the band stays put while this scrolls. */}
+            <ScrollView
+                style={[styles.sheet, { backgroundColor: theme.background }]}
+                contentContainerStyle={styles.content}
+                showsVerticalScrollIndicator={false}
+                refreshControl={
+                    <RefreshControl
+                        refreshing={pulling}
+                        onRefresh={handlePullToRefresh}
+                        tintColor={theme.primaryButton}
+                        colors={[theme.primaryButton]}
+                    />
+                }>
+                <SectionTitle first>Account Management</SectionTitle>
+
+                {/* The quick tiles, two to a row. */}
+                <View style={styles.tilesCard}>
+                    {Array.from({
+                        length: Math.ceil(accountTiles.length / 2),
+                    }).map((_, rowIdx) => {
+                        const left = accountTiles[rowIdx * 2];
+                        const right = accountTiles[rowIdx * 2 + 1];
+                        return (
+                            <View key={rowIdx} style={styles.tileGrid}>
+                                {renderTile(left)}
+                                {right ? (
+                                    renderTile(right)
+                                ) : (
+                                    <View style={{ flex: 1 }} />
+                                )}
+                            </View>
+                        );
+                    })}
+                </View>
+
+                {/* Menus: one white card of rows each. */}
+                <Card padding={0} style={styles.group}>
+                    {accountRows.map((row, index) => (
                         <RowItem
                             key={row.id}
-                            icon={<MaterialCommunityIcons name={row.icon} size={22} color={theme.primaryButton} />}
+                            icon={row.icon}
                             title={row.title}
                             subtitle={row.subtitle}
+                            divider={index < accountRows.length - 1}
                             onPress={() => {
                                 if (row.id === "settings") router.push("/profile/settings" as any);
                             }}
                         />
                     ))}
+                </Card>
 
-                    <View style={styles.sectionHeaderRow}>
-                        <VerificationSectionHeader title="Recent Activity" />
-                    </View>
+                <SectionTitle>Recent Activity</SectionTitle>
 
-                    {shipmentsLoading ? (
-                        <View style={styles.loaderCard}>
-                            <ActivityIndicator size="small" color={theme.primaryButton} />
-                        </View>
-                    ) : activityItems.length === 0 ? (
-                        <View style={[styles.emptyCard, { backgroundColor: theme.card }]}>
-                            <MaterialCommunityIcons name="truck-outline" size={28} color={theme.secondaryText} />
-                            <AppText variant="caption" style={{ color: theme.secondaryText, marginTop: 6 }}>
-                                No active loads right now
-                            </AppText>
-                        </View>
-                    ) : (
-                        activityItems.map((item) => (
+                {shipmentsLoading ? (
+                    <Card style={styles.loaderCard}>
+                        <ActivityIndicator size="small" color={theme.primaryButton} />
+                    </Card>
+                ) : activityItems.length === 0 ? (
+                    <Card style={styles.emptyCard}>
+                        <IconBadge icon="truck-outline" tone="brand" size="lg" />
+                        <AppText variant="label1" style={{ color: theme.secondaryText, textAlign: "center" }}>
+                            No active loads right now
+                        </AppText>
+                    </Card>
+                ) : (
+                    <View style={styles.activityList}>
+                        {activityItems.map((item) => (
                             <ProfileActivityCard
                                 key={item.id}
                                 item={item}
                                 onViewDetails={() => router.push(`/loads/${item.id}` as any)}
                             />
-                        ))
-                    )}
+                        ))}
+                    </View>
+                )}
 
-                    <VerificationSectionHeader title="Support" />
+                <SectionTitle>Support</SectionTitle>
 
-                    {supportRows.map((row) => (
+                <Card padding={0}>
+                    {supportRows.map((row, index) => (
                         <RowItem
                             key={row.id}
-                            icon={<MaterialCommunityIcons name={row.icon} size={22} color={theme.primaryButton} />}
+                            icon={row.icon}
                             title={row.title}
                             subtitle={row.subtitle}
                             external={!!row.url}
+                            divider={index < supportRows.length - 1}
                             onPress={() => handleRowPress(row)}
                         />
                     ))}
+                </Card>
 
-                    {dangerRows.map((row) => (
+                {/* Delete account sits apart, in a card of its own, in red. */}
+                <Card padding={0} style={styles.dangerGroup}>
+                    {dangerRows.map((row, index) => (
                         <RowItem
                             key={row.id}
-                            icon={<MaterialCommunityIcons name={row.icon} size={22} color={theme.err} />}
+                            icon={row.icon}
                             title={row.title}
                             subtitle={row.subtitle}
                             variant={row.variant}
+                            divider={index < dangerRows.length - 1}
                             onPress={() => handleRowPress(row)}
                         />
                     ))}
+                </Card>
 
-                    <AppText variant="caption" style={[styles.versionLine, { color: theme.secondaryText }]}>
-                        {appVersionLabel()}
-                    </AppText>
+                <View style={styles.versionRow}>
+                    {versionParts.map((part, index) => (
+                        // White pills, so they show on the pale page.
+                        <Chip
+                            key={`${index}-${part}`}
+                            label={part}
+                            tone="grey"
+                            style={{ backgroundColor: theme.card }}
+                        />
+                    ))}
+                </View>
+            </ScrollView>
 
-                    <View style={styles.bottomPad} />
-                </ScrollView>
+            <AvatarPickerSheet
+                visible={pickerVisible}
+                onClose={() => setPickerVisible(false)}
+                onPhotoSelected={handlePhotoSelected}
+            />
 
-                <AvatarPickerSheet
-                    visible={pickerVisible}
-                    onClose={() => setPickerVisible(false)}
-                    onPhotoSelected={handlePhotoSelected}
-                />
-
-                <Modal
-                    visible={viewerVisible}
-                    transparent
-                    animationType="fade"
-                    onRequestClose={() => setViewerVisible(false)}
+            <Modal
+                visible={viewerVisible}
+                transparent
+                animationType="fade"
+                onRequestClose={() => setViewerVisible(false)}
+            >
+                <Pressable
+                    style={styles.viewerBackground}
+                    onPress={() => setViewerVisible(false)}
                 >
                     <Pressable
-                        style={styles.viewerBackground}
+                        style={styles.viewerCloseBtn}
                         onPress={() => setViewerVisible(false)}
                     >
-                        <Pressable
-                            style={styles.viewerCloseBtn}
-                            onPress={() => setViewerVisible(false)}
-                        >
-                            <MaterialCommunityIcons name="close" size={28} color="#FFFFFF" />
-                        </Pressable>
-
-                        {avatarUri && (
-                            <Animated.Image
-                                source={{ uri: avatarUri }}
-                                style={[
-                                    styles.viewerImage,
-                                    { transform: [{ scale: scaleAnim }] }
-                                ]}
-                                resizeMode="contain"
-                            />
-                        )}
+                        <MaterialCommunityIcons name="close" size={24} color="#FFFFFF" />
                     </Pressable>
-                </Modal>
 
-                <CdlViewerModal
-                    visible={cdlViewerVisible}
-                    onClose={() => setCdlViewerVisible(false)}
-                    frontUri={extras?.cdlFront ?? null}
-                    backUri={extras?.cdlBack ?? null}
-                />
+                    {avatarUri && (
+                        <Animated.Image
+                            source={{ uri: avatarUri }}
+                            style={[
+                                styles.viewerImage,
+                                { transform: [{ scale: scaleAnim }] }
+                            ]}
+                            resizeMode="contain"
+                        />
+                    )}
+                </Pressable>
+            </Modal>
 
-                <DeleteAccountModal
-                    visible={deleteVisible}
-                    openedAt={deleteOpenedAt}
-                    onClose={() => setDeleteVisible(false)}
-                    hasActiveLoad={active.length > 0}
-                />
+            <CdlViewerModal
+                visible={cdlViewerVisible}
+                onClose={() => setCdlViewerVisible(false)}
+                frontUri={extras?.cdlFront ?? null}
+                backUri={extras?.cdlBack ?? null}
+            />
 
-            </View>
-        </SafeAreaView>
+            <DeleteAccountModal
+                visible={deleteVisible}
+                openedAt={deleteOpenedAt}
+                onClose={() => setDeleteVisible(false)}
+                hasActiveLoad={active.length > 0}
+            />
+        </View>
     );
 }
 
+/* A section's name over its cards; the first one sits at the top of the sheet. */
+function SectionTitle({ children, first = false }: { children: string; first?: boolean }) {
+    const theme = useAppTheme();
+    return (
+        <AppText
+            variant="h3"
+            style={{ ...styles.sectionTitle, marginTop: first ? 0 : 24, color: theme.text }}>
+            {children}
+        </AppText>
+    );
+}
+
+/* How far the rounded sheet reaches up over the blue band. */
+const SHEET_OVERLAP = 24;
+
 const styles = StyleSheet.create({
     screen: { flex: 1 },
-    inner: { flex: 1 },
-    scrollView: { flex: 1 },
-    content: {
-        paddingHorizontal: 20,
-        paddingBottom: 120,
-        gap: 8,
-    },
-    tilesCard: { borderRadius: 16, gap: 8 },
-    tileGrid: { flexDirection: "row", gap: 8 },
-    sectionHeaderRow: {
-        flexDirection: "row",
+    /* Keeps the band's height steady while the profile loads. */
+    heroLoader: {
+        minHeight: 96,
+        justifyContent: "center",
         alignItems: "center",
-        justifyContent: "space-between",
-        paddingRight: 4,
     },
-    bottomPad: { height: 16 },
-    versionLine: { textAlign: "center", marginTop: 8 },
+    sheet: {
+        flex: 1,
+        marginTop: -SHEET_OVERLAP,
+        borderTopLeftRadius: Radius.sheet,
+        borderTopRightRadius: Radius.sheet,
+        overflow: "hidden",
+    },
+    content: {
+        paddingHorizontal: 16,
+        paddingTop: 20,
+        paddingBottom: 32,
+    },
+    sectionTitle: {
+        marginBottom: 10,
+    },
+    tilesCard: { gap: 12 },
+    tileGrid: { flexDirection: "row", gap: 12 },
+    group: { marginTop: 12 },
+    /* Delete account sits apart from Support. */
+    dangerGroup: { marginTop: 16 },
+    activityList: { gap: 12 },
+    versionRow: {
+        flexDirection: "row",
+        flexWrap: "wrap",
+        justifyContent: "center",
+        gap: 6,
+        marginTop: 24,
+    },
     loaderCard: {
-        borderRadius: 16,
-        padding: 24,
+        paddingVertical: 24,
         justifyContent: "center",
         alignItems: "center",
     },
     emptyCard: {
-        borderRadius: 16,
-        padding: 24,
+        paddingVertical: 28,
+        paddingHorizontal: 20,
         justifyContent: "center",
         alignItems: "center",
-        gap: 4,
+        gap: 12,
     },
     viewerBackground: {
         flex: 1,
@@ -664,9 +710,12 @@ const styles = StyleSheet.create({
         top: Platform.OS === "ios" ? 60 : 40,
         right: 20,
         zIndex: 10,
-        padding: 8,
-        backgroundColor: "rgba(255,255,255,0.1)",
-        borderRadius: 20,
+        width: 44,
+        height: 44,
+        borderRadius: Radius.pill,
+        justifyContent: "center",
+        alignItems: "center",
+        backgroundColor: "rgba(255,255,255,0.14)",
     },
     viewerImage: {
         width: "100%",

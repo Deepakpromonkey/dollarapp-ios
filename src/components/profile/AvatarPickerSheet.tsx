@@ -1,10 +1,14 @@
+import AppButton from "@/components/AppButton";
 import AppText from "@/components/AppText";
 import LiveCamera, { CaptureResult } from "@/components/LiveCamera";
+import IconBadge from "@/components/ui/IconBadge";
+import { Radius } from "@/constants/theme";
 import { useAppTheme } from "@/hooks/useAppTheme";
 import MaterialCommunityIcons from "@expo/vector-icons/build/MaterialCommunityIcons";
 import * as ImagePicker from "expo-image-picker";
 import { useCallback, useState } from "react";
 import { Modal, Platform, Pressable, StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 export interface AvatarPickerSheetProps {
     visible: boolean;
@@ -18,6 +22,8 @@ export default function AvatarPickerSheet({
     onPhotoSelected, 
 }: AvatarPickerSheetProps) {
     const theme = useAppTheme();
+    // Only to keep the Cancel button clear of the home indicator.
+    const insets = useSafeAreaInsets();
     const [cameraOpen, setCameraOpen] = useState(false);
 
     const handleGalleryPress = useCallback(() => {
@@ -68,17 +74,25 @@ export default function AvatarPickerSheet({
                 onRequestClose={onClose}>
                 <Pressable style={styles.backdrop} onPress={onClose} />
 
-                <View style={[styles.sheet, { backgroundColor: theme.card }]}>
+                {/* The white sheet: a grab handle, the title, the two choices as rows. */}
+                <View
+                    style={[
+                        styles.sheet,
+                        {
+                            backgroundColor: theme.card,
+                            paddingBottom: Math.max(insets.bottom, 16) + 12,
+                        },
+                    ]}>
                     <View
                         style={[
                             styles.handle,
-                            { backgroundColor: theme.cardSecondary },
+                            { backgroundColor: theme.border },
                         ]}
                     />
 
                     <AppText
-                        variant="title"
-                        style={[styles.heading, { color: theme.text }]}>
+                        variant="h2"
+                        style={{ ...styles.heading, color: theme.text }}>
                         Update Profile Photo 
                     </AppText>
 
@@ -86,79 +100,56 @@ export default function AvatarPickerSheet({
                         onPress={handleCameraPress}
                         style={({ pressed }) => [
                             styles.option,
-                            { backgroundColor: theme.cardSecondary },
-                            pressed && { opacity: 0.75 },
+                            pressed && { opacity: 0.6 },
                         ]}>
-                        <View
-                            style={[
-                                styles.iconCircle,
-                                { backgroundColor: theme.primaryButton + "1A" },
-                            ]}>
-                            <MaterialCommunityIcons
-                                name="camera"
-                                size={20}
-                                color={theme.primaryButton}
-                            />
-                        </View>
-                        <View style={styles.optionText}>
-                            <AppText
-                                variant="label1"
-                                style={{
-                                    color: theme.text,
-                                    fontWeight: "600",
-                                }}>
-                                Take a Photo
-                            </AppText>
-                        </View>
+                        <IconBadge icon="camera-outline" tone="brand" size="md" />
+                        <AppText
+                            variant="label"
+                            style={{
+                                color: theme.text,
+                                fontSize: 16,
+                                flex: 1,
+                            }}>
+                            Take a Photo
+                        </AppText>
                         <MaterialCommunityIcons
                             name="chevron-right"
-                            size={20}
+                            size={22}
                             color={theme.secondaryText}
                         />
                     </Pressable>
+
+                    <View style={[styles.divider, { backgroundColor: theme.border }]} />
 
                     <Pressable
                         onPress={handleGalleryPress}
                         style={({ pressed }) => [
                             styles.option,
-                            { backgroundColor: theme.cardSecondary },
-                            pressed && { opacity: 0.75 },
+                            pressed && { opacity: 0.6 },
                         ]}>
-                        <View
-                            style={[
-                                styles.iconCircle,
-                                { backgroundColor: theme.primaryButton + "1A" },
-                            ]}>
-                            <MaterialCommunityIcons
-                                name="image-multiple"
-                                size={20}
-                                color={theme.primaryButton}
-                            />
-                        </View>
-                        <View style={styles.optionText}>
-                            <AppText
-                                variant="label1"
-                                style={{
-                                    color: theme.text,
-                                    fontWeight: "600",
-                                }}>
-                                Upload from Gallery
-                            </AppText>
-                        </View>
+                        <IconBadge icon="image-outline" tone="brand" size="md" />
+                        <AppText
+                            variant="label"
+                            style={{
+                                color: theme.text,
+                                fontSize: 16,
+                                flex: 1,
+                            }}>
+                            Upload from Gallery
+                        </AppText>
                         <MaterialCommunityIcons
                             name="chevron-right"
-                            size={20}
+                            size={22}
                             color={theme.secondaryText}
                         />
                     </Pressable>
 
-                    <Pressable onPress={onClose} style={styles.cancelBtn}>
-                        <AppText
-                            variant="caption"
-                            style={{ color: theme.secondaryText }}>
-                            Cancel
-                        </AppText>
-                    </Pressable>
+                    <AppButton
+                        title="Cancel"
+                        variant="secondary"
+                        onPress={onClose}
+                        style={styles.cancelBtn}
+                    />
                 </View>
             </Modal>
 
@@ -178,54 +169,40 @@ export default function AvatarPickerSheet({
 }
 
 const styles = StyleSheet.create({
+    /* Dims the page behind the sheet. */
     backdrop: {
         flex: 1,
-        backgroundColor: "rgba(0,0,0,0)",
+        backgroundColor: "rgba(15,27,51,0.45)",
     },
     sheet: {
-        borderTopLeftRadius: 28,
-        borderTopRightRadius: 28,
+        borderTopLeftRadius: Radius.sheet,
+        borderTopRightRadius: Radius.sheet,
         paddingHorizontal: 20,
         paddingTop: 10,
-        paddingBottom: 40,
-        gap: 12,
-        alignItems: "center",
     },
     handle: {
+        alignSelf: "center",
         width: 40,
-        height: 4,
-        borderRadius: 2,
-        marginBottom: 4,
+        height: 5,
+        borderRadius: 3,
+        marginBottom: 18,
     },
     heading: {
-        fontWeight: "700",
-        textAlign: "center",
-    },
-    sub: {
-        textAlign: "center",
-        marginBottom: 4,
+        marginBottom: 6,
     },
     option: {
         flexDirection: "row",
         alignItems: "center",
         width: "100%",
-        borderRadius: 16,
-        padding: 10,
-        gap: 14,
+        gap: 12,
+        minHeight: 64,
     },
-    iconCircle: {
-        width: 44,
-        height: 44,
-        borderRadius: 22,
-        justifyContent: "center",
-        alignItems: "center",
-    },
-    optionText: {
-        flex: 1,
-        gap: 2,
+    /* Icon square (40) + gap (12): the hairline starts under the label. */
+    divider: {
+        height: StyleSheet.hairlineWidth,
+        marginLeft: 52,
     },
     cancelBtn: {
-        paddingVertical: 6,
-        marginTop: 2,
+        marginTop: 18,
     },
 });

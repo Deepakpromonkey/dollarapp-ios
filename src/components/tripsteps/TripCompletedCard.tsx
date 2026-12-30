@@ -1,5 +1,10 @@
 import AppButton from "@/components/AppButton";
 import AppText from "@/components/AppText";
+import Card from "@/components/ui/Card";
+import IconBadge from "@/components/ui/IconBadge";
+import { Fonts } from "@/constants/fonts";
+import { Radius } from "@/constants/theme";
+import { useAppTheme } from "@/hooks/useAppTheme";
 import { formatDayClock } from "@/utils/tripEta";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { StyleSheet, View } from "react-native";
@@ -11,8 +16,6 @@ interface TripCompletedCardProps {
   deliveredAt: Date | null;
   onDone: () => void;
 }
-
-const GREEN = "#16A34A";
 
 const DONE_ITEMS: { icon: keyof typeof MaterialCommunityIcons.glyphMap; label: string }[] = [
   { icon: "shield-check", label: "Verified" },
@@ -27,86 +30,87 @@ const DONE_ITEMS: { icon: keyof typeof MaterialCommunityIcons.glyphMap; label: s
 | stop and the driver never saw that the trip had finished.
 */
 export default function TripCompletedCard({ loadName, deliveredAt, onDone }: TripCompletedCardProps) {
+  const theme = useAppTheme();
   const what = loadName ? `Load ${loadName}` : "This load";
   // With the day in front when it was not today: the card can be reopened the next morning.
   const when = deliveredAt ? ` at ${formatDayClock(deliveredAt)}` : "";
 
   return (
-    <View style={styles.card}>
-      <View style={styles.badge}>
-        <MaterialCommunityIcons name="check-bold" size={32} color="#fff" />
+    <Card style={styles.card} padding={20}>
+      {/* A big green tick in a soft green circle. */}
+      <View style={[styles.badge, { backgroundColor: theme.successTint }]}>
+        <MaterialCommunityIcons name="check-bold" size={36} color={theme.success} />
       </View>
 
-      <AppText variant="h3" style={styles.title}>
-        Trip Completed!
+      <AppText variant="h2" style={{ ...styles.title, color: theme.text }}>
+        Delivered
       </AppText>
-      <AppText variant="caption" style={styles.body}>
+      <AppText variant="caption" style={{ ...styles.body, color: theme.secondaryText }}>
         {`${what} was delivered${when}. Every step is done.`}
       </AppText>
 
-      <View style={styles.items}>
+      <View style={[styles.items, { backgroundColor: theme.cardSecondary }]}>
         {DONE_ITEMS.map((item) => (
           <View key={item.label} style={styles.item}>
-            <MaterialCommunityIcons name={item.icon} size={18} color={GREEN} />
-            <AppText variant="tiny" style={styles.itemLabel}>
+            <IconBadge icon={item.icon} tone="green" size="sm" />
+            <AppText variant="tiny" style={{ ...styles.itemLabel, color: theme.text }}>
               {item.label}
             </AppText>
           </View>
         ))}
       </View>
 
-      <AppButton title="Done" onPress={onDone} style={styles.done} />
-    </View>
+      <AppButton title="Done" icon="check" onPress={onDone} style={styles.done} />
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
+  // A white card on the page, centred around the green tick.
   card: {
-    margin: 16,
-    borderRadius: 16,
-    backgroundColor: "#F0FDF4",
-    borderWidth: 1.5,
-    borderColor: GREEN,
-    padding: 20,
+    marginHorizontal: 16,
+    marginTop: 12,
     alignItems: "center",
-    gap: 10,
   },
   badge: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: GREEN,
+    width: 72,
+    height: 72,
+    borderRadius: 36,
     justifyContent: "center",
     alignItems: "center",
-    marginBottom: 4,
+    marginTop: 4,
+    marginBottom: 14,
   },
   title: {
-    color: "#15803D",
-    fontWeight: "800",
     textAlign: "center",
   },
   body: {
-    color: "#166534",
     textAlign: "center",
-    lineHeight: 20,
+    marginTop: 6,
   },
+  // What was done, side by side in a soft panel.
   items: {
     flexDirection: "row",
-    gap: 16,
-    marginTop: 4,
-    width: "100%",
+    alignSelf: "stretch",
     justifyContent: "space-around",
+    gap: 8,
+    marginTop: 18,
+    paddingVertical: 14,
+    paddingHorizontal: 8,
+    borderRadius: Radius.md,
   },
   item: {
+    flex: 1,
     alignItems: "center",
-    gap: 2,
+    gap: 6,
   },
   itemLabel: {
-    color: "#15803D",
-    fontWeight: "600",
+    fontFamily: Fonts.semiBold,
+    fontSize: 13,
+    textAlign: "center",
   },
   done: {
     alignSelf: "stretch",
-    marginTop: 6,
+    marginTop: 18,
   },
 });

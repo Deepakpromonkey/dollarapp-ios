@@ -1,7 +1,12 @@
+import { Fonts } from "@/constants/fonts";
+import { Palette, Radius } from "@/constants/theme";
 import AppButton from "@/components/AppButton";
 import AppText from "@/components/AppText";
 import { LiveCamera, type CaptureResult } from "@/components/LiveCamera";
 import NavHeader from "@/components/NavHeader";
+import Card from "@/components/ui/Card";
+import IconBadge from "@/components/ui/IconBadge";
+import StickyFooter from "@/components/ui/StickyFooter";
 import { useAppTheme } from "@/hooks/useAppTheme";
 import { useShipments } from "@/hooks/useShipments";
 import { api, ApiError } from "@/lib/api";
@@ -77,7 +82,6 @@ export function isEquipmentVerifiedLocally(
 export default function EquipmentVerificationScreen() {
     const theme = useAppTheme();
     const { uuid, activated } = useLocalSearchParams<{ uuid: string; activated?: string }>();
-    const isDark = theme.background === "#0D0F14";
 
     /*
     | Equipment is verified for a load the driver has started; the server
@@ -133,12 +137,6 @@ export default function EquipmentVerificationScreen() {
 
     const canComplete = SLOTS.every((slot) => !!photos[slot] || busy[slot]);
     const reading = SLOTS.some((slot) => busy[slot]);
-
-    const bg = isDark ? "#0D0F14" : "#EEEEE6";
-    const cardBg = isDark ? "#1A1D24" : "#FFFFFF";
-    const bannerBg = isDark ? "#1A237E22" : "#E8EAF6";
-    const bannerTitle = isDark ? "#7986CB" : "#1A237E";
-    const bannerText = isDark ? "#9FA8DA" : "#3949AB";
 
     const openCamera = (slot: Slot) => {
         if (!submitting) setCameraTarget(slot);
@@ -312,21 +310,23 @@ export default function EquipmentVerificationScreen() {
     // Without a load there is nothing to verify; said now, not after three photos.
     if (!uuid) {
         return (
-            <SafeAreaView style={[styles.screen, { backgroundColor: bg }]}>
+            <SafeAreaView edges={["top"]} style={[styles.screen, { backgroundColor: theme.background }]}>
                 <NavHeader title="Verify Equipment" />
-                <View style={[styles.lockedCard, { backgroundColor: theme.card }]}>
-                    <MaterialCommunityIcons name="alert-circle-outline" size={32} color={theme.primaryButton} />
-                    <AppText variant="label" style={[styles.lockedTitle, { color: theme.text }]}>
-                        No load selected
-                    </AppText>
-                    <AppText variant="caption" style={[styles.lockedBody, { color: theme.secondaryText }]}>
-                        Open your load on My Trip and verify the equipment from there.
-                    </AppText>
-                    <AppButton
-                        title="Go to My Trip"
-                        onPress={() => router.replace("/(tabs)/trip")}
-                        style={styles.lockedButton}
-                    />
+                <View style={styles.lockedWrap}>
+                    <Card style={styles.locked} padding={24}>
+                        <IconBadge icon="alert-circle-outline" tone="amber" size="lg" />
+                        <AppText variant="h3" style={{ ...styles.lockedTitle, color: theme.text }}>
+                            No load selected
+                        </AppText>
+                        <AppText variant="caption" style={{ ...styles.lockedBody, color: theme.secondaryText }}>
+                            Open your load on My Trip and verify the equipment from there.
+                        </AppText>
+                        <AppButton
+                            title="Go to My Trip"
+                            onPress={() => router.replace("/(tabs)/trip")}
+                            style={styles.lockedButton}
+                        />
+                    </Card>
                 </View>
             </SafeAreaView>
         );
@@ -334,25 +334,32 @@ export default function EquipmentVerificationScreen() {
 
     if (notStarted) {
         return (
-            <SafeAreaView style={[styles.screen, { backgroundColor: bg }]}>
+            <SafeAreaView edges={["top"]} style={[styles.screen, { backgroundColor: theme.background }]}>
                 <NavHeader title="Verify Equipment" />
-                <View style={[styles.lockedCard, { backgroundColor: theme.card }]}>
-                    <MaterialCommunityIcons name="lock-outline" size={32} color={theme.primaryButton} />
-                    <AppText variant="label" style={[styles.lockedTitle, { color: theme.text }]}>
-                        Activate this load first
-                    </AppText>
-                    <AppText variant="caption" style={[styles.lockedBody, { color: theme.secondaryText }]}>
-                        Equipment is verified for a load you have started. Open the load and tap Activate
-                        Load, then come back to take the photos.
-                    </AppText>
-                    <AppButton title="Open load" onPress={openLoad} style={styles.lockedButton} />
+                <View style={styles.lockedWrap}>
+                    <Card style={styles.locked} padding={24}>
+                        <IconBadge icon="lock-outline" tone="amber" size="lg" />
+                        <AppText variant="h3" style={{ ...styles.lockedTitle, color: theme.text }}>
+                            Activate this load first
+                        </AppText>
+                        <AppText variant="caption" style={{ ...styles.lockedBody, color: theme.secondaryText }}>
+                            Equipment is verified for a load you have started. Open the load and tap Activate
+                            Load, then come back to take the photos.
+                        </AppText>
+                        <AppButton
+                            title="Open load"
+                            icon="truck-outline"
+                            onPress={openLoad}
+                            style={styles.lockedButton}
+                        />
+                    </Card>
                 </View>
             </SafeAreaView>
         );
     }
 
     return (
-        <SafeAreaView style={[styles.screen, { backgroundColor: bg }]}>
+        <SafeAreaView edges={["top"]} style={[styles.screen, { backgroundColor: theme.background }]}>
             {/* Live camera modal */}
             <Modal
                 visible={!!cameraTarget}
@@ -360,21 +367,20 @@ export default function EquipmentVerificationScreen() {
                 presentationStyle="fullScreen"
                 onRequestClose={() => setCameraTarget(null)}>
                 <View style={styles.cameraContainer}>
-                    <SafeAreaView pointerEvents="none" style={styles.cameraHeader}>
-                        <AppText variant="label" style={styles.cameraTitle}>
-                            {cameraTarget === "vin_image"
-                                ? "Capture VIN Plate"
-                                : cameraTarget === "tractor_image"
-                                    ? "Capture Tractor"
-                                    : "Capture Trailer"}
-                        </AppText>
-                    </SafeAreaView>
                     <LiveCamera
                         accessLevel="full"
                         onCapture={handleCapture}
                         onClose={() => setCameraTarget(null)}
                         showFlip
                         showCapture
+                        // Drawn by the camera under its close button, so the two never overlap.
+                        title={
+                            cameraTarget === "vin_image"
+                                ? "Capture VIN plate"
+                                : cameraTarget === "tractor_image"
+                                    ? "Capture tractor"
+                                    : "Capture trailer"
+                        }
                         style={styles.camera}
                     />
                 </View>
@@ -386,160 +392,123 @@ export default function EquipmentVerificationScreen() {
                 showsVerticalScrollIndicator={false}
                 contentContainerStyle={styles.content}>
 
-                {/* Info banner */}
-                <View style={[styles.bannerCard, { backgroundColor: bannerBg }]}>
-                    <View
-                        style={[
-                            styles.bannerIcon,
-                            { backgroundColor: isDark ? "#1A237E44" : "#fff" },
-                        ]}>
-                        <MaterialCommunityIcons
-                            name="shield-check"
-                            size={22}
-                            color={bannerTitle}
-                        />
-                    </View>
-                    <View style={styles.bannerText}>
-                        <AppText
-                            variant="label1"
-                            style={[styles.bannerTitle, { color: bannerTitle }]}>
-                            Equipment Verification
-                        </AppText>
-                        <AppText
-                            variant="tiny"
-                            style={{ color: bannerText, lineHeight: 18 }}>
-                            Provide your VIN number and capture photos of the
-                            tractor and trailer to unlock your first check-in.
-                        </AppText>
-                    </View>
-                </View>
+                {/* What this screen is for, beside a badge. */}
+                <Card style={styles.intro}>
+                    <IconBadge icon="shield-check-outline" tone="brand" />
+                    <AppText variant="label1" style={{ color: theme.secondaryText, flex: 1 }}>
+                        Provide your VIN number and capture photos of the
+                        tractor and trailer to unlock your first check-in.
+                    </AppText>
+                </Card>
 
                 {/* Step 1 — VIN Image */}
-                <View style={styles.stepSection}>
-                    <AppText variant="tiny" style={styles.stepLabel}>
-                        STEP 1 · VIN PLATE PHOTO
-                    </AppText>
-                    <PhotoCapture
-                        cardBg={cardBg}
-                        isDark={isDark}
-                        label="VIN Plate"
-                        sublabel="Clear photo of the VIN plate"
-                        icon="card-account-details-outline"
-                        uri={photos.vin_image}
-                        hint={vinHint()}
-                        onCapture={() => openCamera("vin_image")}
-                        onRetake={() => openCamera("vin_image")}
-                        theme={theme}
-                    />
-                </View>
+                <PhotoCapture
+                    step="Step 1: VIN plate photo"
+                    label="VIN plate"
+                    sublabel="Clear photo of the VIN plate"
+                    icon="card-account-details-outline"
+                    uri={photos.vin_image}
+                    hint={vinHint()}
+                    onCapture={() => openCamera("vin_image")}
+                    onRetake={() => openCamera("vin_image")}
+                    theme={theme}
+                />
 
                 {/* Step 2 — Tractor Image */}
-                <View style={styles.stepSection}>
-                    <AppText variant="tiny" style={styles.stepLabel}>
-                        STEP 2 · TRACTOR PHOTO
-                    </AppText>
-                    <PhotoCapture
-                        cardBg={cardBg}
-                        isDark={isDark}
-                        label="Tractor"
-                        sublabel="Full side view of your tractor"
-                        icon="truck"
-                        uri={photos.tractor_image}
-                        onCapture={() => openCamera("tractor_image")}
-                        onRetake={() => openCamera("tractor_image")}
-                        theme={theme}
-                    />
-                </View>
+                <PhotoCapture
+                    step="Step 2: Tractor photo"
+                    label="Tractor"
+                    sublabel="Full side view of your tractor"
+                    icon="truck"
+                    uri={photos.tractor_image}
+                    onCapture={() => openCamera("tractor_image")}
+                    onRetake={() => openCamera("tractor_image")}
+                    theme={theme}
+                />
 
                 {/* Step 3 — Trailer Image */}
-                <View style={styles.stepSection}>
-                    <AppText variant="tiny" style={styles.stepLabel}>
-                        STEP 3 · TRAILER PHOTO
-                    </AppText>
-                    <PhotoCapture
-                        cardBg={cardBg}
-                        isDark={isDark}
-                        label="Trailer"
-                        sublabel="Full side view of your trailer"
-                        icon="truck-trailer"
-                        uri={photos.trailer_image}
-                        onCapture={() => openCamera("trailer_image")}
-                        onRetake={() => openCamera("trailer_image")}
-                        theme={theme}
-                    />
-                </View>
+                <PhotoCapture
+                    step="Step 3: Trailer photo"
+                    label="Trailer"
+                    sublabel="Full side view of your trailer"
+                    icon="truck-trailer"
+                    uri={photos.trailer_image}
+                    onCapture={() => openCamera("trailer_image")}
+                    onRetake={() => openCamera("trailer_image")}
+                    theme={theme}
+                />
 
-                {/* Info note */}
-                <View
-                    style={[
-                        styles.infoNote,
-                        {
-                            backgroundColor: isDark ? "#23272F" : "#F9FAFB",
-                            borderColor: isDark ? "#374151" : "#E5E7EB",
-                        },
-                    ]}>
-                    <MaterialCommunityIcons
-                        name="information-outline"
-                        size={16}
-                        color={theme.secondaryText}
-                    />
-                    <AppText
-                        variant="tiny"
-                        style={{
-                            color: theme.secondaryText,
-                            flex: 1,
-                            lineHeight: 17,
-                        }}>
-                        All three photos are required. The text on them, like the VIN, is read automatically for your broker.
-                    </AppText>
-                </View>
-                
                 {reading && (
                     <View
                         style={[
                             styles.processingBanner,
-                            {
-                                backgroundColor: isDark ? "#1A237E22" : "#EFF6FF",
-                                borderColor: isDark ? "#3949AB44" : "#BFDBFE",
-                            },
+                            { backgroundColor: theme.accentTint },
                         ]}>
-                        <ActivityIndicator size="small" color="#2563EB" />
+                        <ActivityIndicator size="small" color={theme.accentText} />
                         <AppText
-                            variant="tiny"
-                            style={{ color: "#2563EB", fontWeight: "600" }}>
+                            variant="caption"
+                            style={{ color: theme.accentText, fontFamily: Fonts.semiBold }}>
                             Reading text from your photos…
                         </AppText>
                     </View>
                 )}
 
-                {/* Submit button */}
+                {/* Info note: plain text on the page, no box */}
+                <View style={styles.infoNote}>
+                    <MaterialCommunityIcons
+                        name="information-outline"
+                        size={18}
+                        color={theme.secondaryText}
+                    />
+                    <AppText
+                        variant="caption"
+                        style={{ color: theme.secondaryText, flex: 1 }}>
+                        All three photos are required. The text on them, like the VIN, is read automatically for your broker.
+                    </AppText>
+                </View>
+            </ScrollView>
+
+            {/* Submit button, kept at the bottom of the screen */}
+            <StickyFooter>
                 <Pressable
                     style={({ pressed }) => [
                         styles.completeBtn,
                         {
                             backgroundColor: canComplete
-                                ? "#2563EB"
-                                : isDark
-                                    ? "#374151"
-                                    : "#D1D5DB",
-                            opacity: pressed && canComplete ? 0.9 : 1,
+                                ? theme.primaryButton
+                                : theme.cardSecondary,
+                            opacity: pressed && canComplete ? 0.85 : 1,
                         },
                     ]}
                     onPress={handleComplete}
-                    disabled={submitting}>
+                    disabled={submitting}
+                    accessibilityRole="button"
+                    accessibilityState={{ disabled: submitting, busy: submitting }}>
+                    {submitting ? (
+                        <ActivityIndicator size="small" color={theme.onPrimary} />
+                    ) : canComplete ? (
+                        <MaterialCommunityIcons
+                            name="check-decagram-outline"
+                            size={20}
+                            color={theme.onPrimary}
+                        />
+                    ) : null}
                     <AppText
                         variant="label"
-                        style={{ color: "#fff", fontWeight: "700" }}>
+                        style={{
+                            ...styles.completeText,
+                            color: canComplete ? theme.onPrimary : theme.secondaryText,
+                        }}>
                         {submitting
                             ? waitingForText
                                 ? "Reading photos…"
                                 : "Submitting…"
                             : canComplete
-                                ? "Confirm & Continue"
-                                : "Complete Steps to Continue"}
+                                ? "Confirm & continue"
+                                : "Complete steps to continue"}
                     </AppText>
                 </Pressable>
-            </ScrollView>
+            </StickyFooter>
         </SafeAreaView>
     );
 }
@@ -551,8 +520,8 @@ interface PhotoHint {
 }
 
 interface PhotoCaptureProps {
-    cardBg: string;
-    isDark: boolean;
+    /** The step's heading, e.g. "Step 1: VIN plate photo". */
+    step: string;
     label: string;
     sublabel: string;
     icon: React.ComponentProps<typeof MaterialCommunityIcons>["name"];
@@ -564,9 +533,13 @@ interface PhotoCaptureProps {
     theme: ReturnType<typeof import("@/hooks/useAppTheme").useAppTheme>;
 }
 
+/*
+| One photo slot, in its own card: the step's heading beside the slot's badge
+| (green once taken), then a dashed tile to tap for the camera, or the photo
+| itself with a round retake button on it.
+*/
 function PhotoCapture({
-    cardBg,
-    isDark,
+    step,
     label,
     sublabel,
     icon,
@@ -578,281 +551,217 @@ function PhotoCapture({
 }: PhotoCaptureProps) {
     const hintColor =
         hint?.tone === "good"
-            ? "#16A34A"
+            ? theme.successText
             : hint?.tone === "warn"
-                ? isDark
-                    ? "#F59E0B"
-                    : "#B45309"
+                ? theme.warningText
                 : theme.secondaryText;
 
     return (
-        <View style={[styles.card, { backgroundColor: cardBg }]}>
+        <Card>
             <View style={styles.cardRow}>
-                <View
-                    style={[
-                        styles.iconBox,
-                        {
-                            backgroundColor: isDark ? "#1A237E44" : "#EEF2FF",
-                        },
-                    ]}>
-                    <MaterialCommunityIcons
-                        name={icon}
-                        size={20}
-                        color={isDark ? "#7986CB" : "#3B4CB8"}
-                    />
-                </View>
-                <View style={{ flex: 1 }}>
-                    <AppText variant="label1" style={{ color: theme.text }}>
-                        {label}
+                <IconBadge icon={icon} tone={uri ? "green" : "brand"} />
+                <View style={styles.cardTitle}>
+                    <AppText variant="h3" style={{ color: theme.text }}>
+                        {step}
                     </AppText>
                     <AppText
-                        variant="tiny"
+                        variant="caption"
                         style={{ color: theme.secondaryText }}>
                         {sublabel}
                     </AppText>
                 </View>
-                {uri && (
-                    <View style={styles.checkCircle}>
-                        <MaterialCommunityIcons
-                            name="check"
-                            size={16}
-                            color="#fff"
-                        />
-                    </View>
-                )}
             </View>
 
             {uri ? (
-                <View style={styles.photoRow}>
-                    <Image
-                        source={{ uri }}
-                        style={styles.photoThumb}
-                        resizeMode="cover"
-                    />
-                    <View style={{ flex: 1, gap: 4 }}>
-                        <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+                <>
+                    <View style={[styles.photoFrame, { backgroundColor: theme.cardSecondary }]}>
+                        <Image
+                            source={{ uri }}
+                            style={styles.photo}
+                            resizeMode="cover"
+                        />
+                        <Pressable
+                            onPress={onRetake}
+                            accessibilityLabel={`Retake ${label}`}
+                            hitSlop={6}
+                            style={({ pressed }) => [
+                                styles.retakeBtn,
+                                { backgroundColor: theme.card, opacity: pressed ? 0.7 : 1 },
+                            ]}>
+                            <MaterialCommunityIcons
+                                name="camera-retake"
+                                size={20}
+                                color={theme.text}
+                            />
+                        </Pressable>
+                    </View>
+                    <View style={styles.photoMeta}>
+                        <View style={styles.capturedRow}>
                             <MaterialCommunityIcons
                                 name="check-circle"
-                                size={14}
-                                color="#16A34A"
+                                size={16}
+                                color={theme.successText}
                             />
                             <AppText
-                                variant="tiny"
-                                style={{ color: "#16A34A", fontWeight: "700" }}>
-                                Photo Captured
+                                variant="label"
+                                style={{ color: theme.successText }}>
+                                Photo captured
                             </AppText>
                         </View>
                         {hint ? (
                             <AppText
-                                variant="tiny"
+                                variant="caption"
                                 numberOfLines={2}
-                                style={{ color: hintColor, fontWeight: "600" }}>
+                                style={{ color: hintColor, fontFamily: Fonts.semiBold }}>
                                 {hint.text}
                             </AppText>
                         ) : (
                             <AppText
-                                variant="tiny"
+                                variant="caption"
                                 style={{ color: theme.secondaryText }}>
                                 Tap retake to redo
                             </AppText>
                         )}
                     </View>
-                    <Pressable
-                        onPress={onRetake}
-                        style={[
-                            styles.retakeBtn,
-                            {
-                                borderColor: isDark ? "#374151" : "#D1D5DB",
-                            },
-                        ]}>
-                        <MaterialCommunityIcons
-                            name="camera-retake"
-                            size={16}
-                            color={theme.secondaryText}
-                        />
-                    </Pressable>
-                </View>
+                </>
             ) : (
                 <Pressable
                     style={({ pressed }) => [
-                        styles.captureBtn,
-                        { backgroundColor: "#2563EB", opacity: pressed ? 0.88 : 1 },
+                        styles.slot,
+                        {
+                            borderColor: theme.border,
+                            backgroundColor: theme.cardSecondary,
+                            opacity: pressed ? 0.7 : 1,
+                        },
                     ]}
+                    accessibilityRole="button"
                     onPress={onCapture}>
-                    <MaterialCommunityIcons name="camera" size={18} color="#fff" />
+                    <IconBadge icon="camera-outline" tone="brand" />
                     <AppText
-                        variant="caption"
-                        style={{ color: "#fff", fontWeight: "700" }}>
+                        variant="label"
+                        style={{ color: theme.accentText, fontFamily: Fonts.bold }}>
                         Capture {label}
                     </AppText>
                 </Pressable>
             )}
-        </View>
+        </Card>
     );
 }
 
 
 const styles = StyleSheet.create({
-    lockedCard: {
-        margin: 20,
-        borderRadius: 16,
-        padding: 22,
+    // Not started / no load: one card in the middle of the page.
+    lockedWrap: {
+        paddingHorizontal: 16,
+        paddingTop: 24,
+    },
+    locked: {
         alignItems: "center",
         gap: 10,
     },
     lockedTitle: {
-        fontWeight: "700",
         textAlign: "center",
+        marginTop: 6,
     },
     lockedBody: {
         textAlign: "center",
-        lineHeight: 20,
     },
     lockedButton: {
         alignSelf: "stretch",
-        marginTop: 6,
+        marginTop: 10,
     },
     screen: { flex: 1 },
-    content: { padding: 16, gap: 16, paddingBottom: 48 },
+    content: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 32, gap: 12 },
 
-    bannerCard: {
-        borderRadius: 16,
-        padding: 16,
+    intro: {
         flexDirection: "row",
-        gap: 14,
-        alignItems: "flex-start",
-    },
-    bannerIcon: {
-        width: 40,
-        height: 40,
-        borderRadius: 12,
-        justifyContent: "center",
         alignItems: "center",
-        flexShrink: 0,
-    },
-    bannerText: { flex: 1, gap: 4 },
-    bannerTitle: { fontWeight: "700", fontSize: 16 },
-
-    stepSection: { gap: 10 },
-    stepLabel: {
-        fontWeight: "800",
-        letterSpacing: 0.8,
-        fontSize: 11,
-        color: "#2563EB",
-    },
-
-    card: {
-        borderRadius: 14,
-        padding: 14,
         gap: 12,
-        shadowColor: "#000",
-        shadowOpacity: 0.04,
-        shadowRadius: 6,
-        shadowOffset: { width: 0, height: 2 },
-        elevation: 2,
     },
+
+    // A photo slot's card: badge and heading, then the tile or the photo.
     cardRow: {
         flexDirection: "row",
-        alignItems: "center",
+        alignItems: "flex-start",
         gap: 12,
     },
-    iconBox: {
-        width: 44,
-        height: 44,
-        borderRadius: 10,
-        justifyContent: "center",
-        alignItems: "center",
-    },
-    iconText: { fontSize: 22, fontWeight: "900" },
-    checkCircle: {
-        width: 32,
-        height: 32,
-        borderRadius: 16,
-        backgroundColor: "#16A34A",
-        justifyContent: "center",
-        alignItems: "center",
-    },
+    cardTitle: { flex: 1, minWidth: 0, gap: 2 },
 
-    vinInput: {
-        borderWidth: 1,
-        borderRadius: 8,
-        paddingHorizontal: 12,
-        paddingVertical: 10,
-        fontSize: 14,
-        fontFamily: "Poppins-Medium",
-        letterSpacing: 1,
-    },
-
-    captureBtn: {
-        borderRadius: 12,
-        paddingVertical: 13,
-        flexDirection: "row",
+    // Not taken yet: a dashed tile to tap.
+    slot: {
+        marginTop: 14,
+        minHeight: 112,
+        borderRadius: Radius.md,
+        borderWidth: 1.5,
+        borderStyle: "dashed",
         alignItems: "center",
         justifyContent: "center",
-        gap: 8,
+        gap: 10,
+        padding: 16,
     },
-    photoRow: {
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 12,
+    // Taken: the photo, with the retake button in its corner.
+    photoFrame: {
+        marginTop: 14,
+        height: 168,
+        borderRadius: Radius.md,
+        overflow: "hidden",
     },
-    photoThumb: {
-        width: 64,
-        height: 48,
-        borderRadius: 8,
-        backgroundColor: "#E5E7EB",
+    photo: {
+        width: "100%",
+        height: "100%",
     },
     retakeBtn: {
-        width: 36,
-        height: 36,
-        borderRadius: 10,
-        borderWidth: 1,
+        position: "absolute",
+        top: 10,
+        right: 10,
+        width: 40,
+        height: 40,
+        borderRadius: 20,
         justifyContent: "center",
         alignItems: "center",
+    },
+    photoMeta: {
+        marginTop: 10,
+        gap: 4,
+    },
+    capturedRow: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 6,
     },
 
     infoNote: {
-        borderRadius: 12,
-        paddingHorizontal: 14,
-        paddingVertical: 12,
         flexDirection: "row",
         gap: 8,
         alignItems: "flex-start",
-        borderWidth: 1,
+        paddingHorizontal: 4,
+        marginTop: 4,
     },
 
     processingBanner: {
-        borderRadius: 12,
+        borderRadius: Radius.md,
         paddingHorizontal: 14,
         paddingVertical: 12,
         flexDirection: "row",
         gap: 10,
         alignItems: "center",
-        borderWidth: 1,
     },
 
+    // The same size and shape as the app's big blue buttons.
     completeBtn: {
-        borderRadius: 14,
-        paddingVertical: 16,
+        height: 54,
+        borderRadius: Radius.sm,
+        flexDirection: "row",
         alignItems: "center",
+        justifyContent: "center",
+        gap: 8,
+        paddingHorizontal: 16,
+    },
+    completeText: {
+        fontFamily: Fonts.bold,
+        fontSize: 16,
     },
 
-    cameraContainer: { flex: 1 },
-    cameraHeader: {
-        position: "absolute",
-        top: 0,
-        left: 0,
-        right: 0,
-        zIndex: 10,
-        alignItems: "center",
-        paddingTop: 8,
-    },
-    cameraTitle: {
-        color: "#fff",
-        paddingHorizontal: 16,
-        paddingVertical: 6,
-        borderRadius: 20,
-        overflow: "hidden",
-    },
+    cameraContainer: { flex: 1, backgroundColor: Palette.black },
     camera: { flex: 1 },
 });

@@ -1,7 +1,8 @@
 import AppButton from "@/components/AppButton";
 import AppText from "@/components/AppText";
+import Card from "@/components/ui/Card";
+import IconBadge from "@/components/ui/IconBadge";
 import { useAppTheme } from "@/hooks/useAppTheme";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { StyleSheet, View } from "react-native";
 
 interface Props {
@@ -21,20 +22,36 @@ export default function TripLoadError({ message, onRetry, retrying = false }: Pr
   const theme = useAppTheme();
 
   return (
-    <View style={styles.wrap}>
+    <Card
+      style={[
+        styles.wrap,
+        { backgroundColor: theme.dangerTint, borderColor: theme.dangerTint },
+      ]}>
       <View style={styles.row}>
-        <MaterialCommunityIcons name="cloud-alert" size={20} color={theme.err} />
-        <AppText variant="caption" style={{ color: theme.text, flex: 1 }}>
+        {/* A white square on the red tint, so the badge still stands out. */}
+        <IconBadge icon="cloud-alert" tone="red" style={{ backgroundColor: theme.card }} />
+        <AppText variant="label1" style={{ color: theme.text, flex: 1 }}>
           {message}
         </AppText>
       </View>
-      <AppButton title="Retry" onPress={onRetry} loading={retrying} style={styles.button} />
-    </View>
+      <AppButton
+        title="Retry"
+        icon="refresh"
+        variant="secondary"
+        onPress={onRetry}
+        loading={retrying}
+        style={{ ...styles.button, backgroundColor: theme.card }}
+      />
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { paddingHorizontal: 16, paddingVertical: 12 },
-  row: { flexDirection: "row", alignItems: "center", gap: 8 },
-  button: { marginTop: 12 },
+  // A red-tinted card where the next step belongs, so that space is never empty.
+  wrap: {
+    marginHorizontal: 16,
+    marginTop: 12,
+  },
+  row: { flexDirection: "row", alignItems: "center", gap: 12 },
+  button: { marginTop: 14 },
 });

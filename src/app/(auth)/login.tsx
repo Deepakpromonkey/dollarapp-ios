@@ -1,13 +1,15 @@
 import AppButton from "@/components/AppButton";
 import AppInput from "@/components/AppInput";
 import AppText from "@/components/AppText";
+import Card from "@/components/ui/Card";
+import HeroHeader from "@/components/ui/HeroHeader";
+import { Palette, Radius } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
 import { useAppTheme } from "@/hooks/useAppTheme";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Link, useRouter } from "expo-router";
 import { useRef, useState } from "react";
 import {
-    Dimensions,
     Image,
     Pressable,
     StyleSheet,
@@ -20,7 +22,29 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 // 🚨 NEW: Import OneSignal
 import { OneSignal } from 'react-native-onesignal';
 
-const { height } = Dimensions.get("window");
+/** How far the white card reaches up onto the blue band. */
+const BAND_OVERLAP = 40;
+
+/*
+| The app icon in a white circle on the blue band, in a faint see-through
+| ring. The icon has a white margin around its blue disc; the image is drawn
+| larger than the circle so the circle trims most of that margin.
+*/
+function AppIconBadge() {
+    const theme = useAppTheme();
+    return (
+        <View style={[styles.iconHalo, { backgroundColor: theme.headerButton }]}>
+            <View style={[styles.iconCircle, { backgroundColor: Palette.white }]}>
+                <Image
+                    source={require("@/assets/images/icon.png")}
+                    resizeMode="cover"
+                    accessibilityLabel="DollarTraq"
+                    style={styles.iconImage}
+                />
+            </View>
+        </View>
+    );
+}
 
 export default function LoginScreen() {
     const theme = useAppTheme();
@@ -47,12 +71,12 @@ export default function LoginScreen() {
                 console.warn("Could not get OneSignal Token:", oneSignalErr);
             }
 
-            await login({ 
-                email: email.trim().toLowerCase(), 
+            await login({
+                email: email.trim().toLowerCase(),
                 password,
-                device_token: pushSubscriptionId 
+                device_token: pushSubscriptionId
             });
-            
+
         } catch (err) {
             console.error("Login error:", err);
         }
@@ -63,7 +87,7 @@ export default function LoginScreen() {
     };
 
     return (
-        <View style={[styles.container, { backgroundColor: theme.card }]}>
+        <View style={[styles.container, { backgroundColor: theme.background }]}>
             <KeyboardAwareScrollView
                 enableOnAndroid
                 extraScrollHeight={20}
@@ -72,53 +96,55 @@ export default function LoginScreen() {
                 bounces={false}
                 contentContainerStyle={[
                     styles.scroll,
-                    { backgroundColor: theme.card },
+                    {
+                        backgroundColor: theme.background,
+                        paddingBottom: Math.max(insets.bottom + 24, 40),
+                    },
                 ]}>
-                <View style={styles.blueHeader}>
-                    <View
-                        style={[
-                            styles.imageContainer,
-                            { paddingTop: insets.top },
-                        ]}>
-                        <Image
-                            source={require("@/assets/images/login.png")}
-                            style={{ width: "100%", backgroundColor: theme.card }}
-                        />
+                {/*
+                  The blue band: the round app icon, then the welcome in white.
+                  It stands in for the blue wordmark, which would vanish on blue.
+                */}
+                <HeroHeader overlap={BAND_OVERLAP}>
+                    <View style={styles.brand}>
+                        <AppIconBadge />
+                        <AppText
+                            variant="display"
+                            style={[styles.heading, { color: theme.onHeader }]}>
+                            Welcome to DollarTraq
+                        </AppText>
+                        <AppText
+                            variant="body"
+                            style={[styles.subheading, { color: theme.onHeaderMuted }]}>
+                            Log in to see your loads and trips.
+                        </AppText>
                     </View>
-                </View>
+                </HeroHeader>
 
-                <View
-                    style={[
-                        styles.card,
-                        {
-                            backgroundColor: theme.card,
-                            paddingBottom: Math.max(insets.bottom + 40, 40),
-                        },
-                    ]}>
-                    <AppText
-                        variant="title"
-                        style={[styles.cardTitle, { color: theme.text }]}>
-                        Welcome to DollarTraq{"\n"}login now!
-                    </AppText>
-
+                {/* The white card sitting half on the band, holding the form. */}
+                <Card style={styles.card} padding={20}>
                     {error ? (
                         <View
                             style={[
                                 styles.errorBox,
-                                {
-                                    // A literal: theme.err is 8-digit hex, so appending an alpha gave an invalid colour.
-                                    backgroundColor: "#EF444420",
-                                    borderColor: theme.err,
-                                },
+                                { backgroundColor: theme.dangerTint },
                             ]}>
-                            <AppText variant="caption" color="err">
+                            <MaterialCommunityIcons
+                                name="alert-circle"
+                                size={18}
+                                color={theme.dangerText}
+                            />
+                            <AppText
+                                variant="caption"
+                                color="dangerText"
+                                style={styles.errorText}>
                                 {error}
                             </AppText>
                         </View>
                     ) : null}
 
                     <AppInput
-                        label="EMAIL ADDRESS"
+                        label="Email address"
                         placeholder="Enter your email"
                         keyboardType="email-address"
                         autoCapitalize="none"
@@ -136,7 +162,7 @@ export default function LoginScreen() {
 
                     <AppInput
                         ref={passwordRef}
-                        label="SECURITY PASSWORD"
+                        label="Security password"
                         placeholder="Enter your password"
                         secureTextEntry={!showPassword}
                         autoComplete="password"
@@ -152,9 +178,7 @@ export default function LoginScreen() {
                             <Pressable
                                 onPress={() => setShowPassword((v) => !v)}
                                 hitSlop={10}>
-                                <AppText
-                                    variant="caption"
-                                    color="secondaryText">
+                                <AppText variant="label" color="accentText">
                                     {showPassword ? "Hide" : "Show"}
                                 </AppText>
                             </Pressable>
@@ -166,11 +190,24 @@ export default function LoginScreen() {
                             style={styles.checkboxContainer}
                             onPress={() => setRememberMe(!rememberMe)}
                             hitSlop={8}>
-                            <View style={[styles.checkbox]}>
+                            <View
+                                style={[
+                                    styles.checkbox,
+                                    rememberMe
+                                        ? {
+                                              backgroundColor: theme.primaryButton,
+                                              borderColor: theme.primaryButton,
+                                          }
+                                        : {
+                                              backgroundColor: theme.card,
+                                              borderColor: theme.secondaryText,
+                                          },
+                                ]}>
                                 {rememberMe ? (
                                     <MaterialCommunityIcons
                                         name="check"
-                                        color={theme.secondaryText}
+                                        size={15}
+                                        color={theme.onPrimary}
                                     />
                                 ) : null}
                             </View>
@@ -186,38 +223,53 @@ export default function LoginScreen() {
                                     "/(auth)/forgot-password" as any,
                                 )
                             }>
-                            <AppText variant="label1" color="primaryButton">
+                            <AppText variant="label" color="accentText">
                                 Forgot password?
                             </AppText>
                         </Pressable>
                     </View>
 
                     <AppButton
-                        title="Login to Account"
+                        title="Login to account"
                         onPress={handleLogin}
                         loading={isSubmitting}
-                        style={styles.primaryButton}
                     />
 
-                    <Pressable
+                    <View style={styles.orRow}>
+                        <View
+                            style={[styles.orLine, { backgroundColor: theme.border }]}
+                        />
+                        <AppText variant="caption" color="secondaryText">
+                            or
+                        </AppText>
+                        <View
+                            style={[styles.orLine, { backgroundColor: theme.border }]}
+                        />
+                    </View>
+
+                    {/* The second way in: the light blue secondary button. */}
+                    <AppButton
+                        title="Login with OTP"
+                        variant="secondary"
+                        icon="cellphone-message"
                         onPress={handleOTPLogin}
                         disabled={isSubmitting}
-                        style={styles.otpButton}>
-                        <AppText variant="label1" color="secondaryText">Login with OTP</AppText>
-                    </Pressable>
+                    />
+                </Card>
 
-                    <View style={styles.signupRow}>
-                        <AppText variant="label1" color="secondaryText">
-                            Don&apos;t have an account?{" "}
-                        </AppText>
-                        <Link href={"/(auth)/signup" as any} asChild>
-                            <Pressable hitSlop={8}>
-                                <AppText variant="label1" color="primaryButton">
-                                    Sign Up
-                                </AppText>
-                            </Pressable>
-                        </Link>
-                    </View>
+                <View style={styles.spacer} />
+
+                <View style={styles.signupRow}>
+                    <AppText variant="label1" color="secondaryText">
+                        Don&apos;t have an account?{" "}
+                    </AppText>
+                    <Link href={"/(auth)/signup" as any} asChild>
+                        <Pressable hitSlop={8}>
+                            <AppText variant="label" color="accentText">
+                                Sign up
+                            </AppText>
+                        </Pressable>
+                    </Link>
                 </View>
             </KeyboardAwareScrollView>
         </View>
@@ -231,76 +283,93 @@ const styles = StyleSheet.create({
     scroll: {
         flexGrow: 1,
     },
-    blueHeader: {
-        paddingBottom: 32,
+    brand: {
+        paddingHorizontal: 20,
+        paddingTop: 20,
     },
-    imageContainer: {
-        height: height * 0.35,
-        justifyContent: "center",
+    iconHalo: {
+        width: 86,
+        height: 86,
+        borderRadius: 43,
         alignItems: "center",
+        justifyContent: "center",
     },
-    
+    iconCircle: {
+        width: 72,
+        height: 72,
+        borderRadius: 36,
+        overflow: "hidden",
+    },
+    iconImage: {
+        position: "absolute",
+        top: -14,
+        left: -14,
+        width: 100,
+        height: 100,
+    },
+    heading: {
+        marginTop: 18,
+    },
+    subheading: {
+        marginTop: 4,
+    },
     card: {
-        flex: 1,
-        width: "100%",
-        borderTopLeftRadius: 32,
-        borderTopRightRadius: 32,
-        paddingHorizontal: 28,
-        borderWidth:1,
-        borderBottomWidth:0,
-        borderColor:"#B4B4B4",
-        
-        paddingTop: 40,
-        marginTop: -32,
-    },
-    cardTitle: {
-        textAlign: "center",
-        marginBottom: 32,
+        marginHorizontal: 16,
+        marginTop: -BAND_OVERLAP,
     },
     errorBox: {
-        borderRadius: 10,
-        borderWidth: 1,
-        padding: 12,
+        flexDirection: "row",
+        alignItems: "flex-start",
+        gap: 10,
+        borderRadius: Radius.sm,
+        paddingVertical: 12,
+        paddingHorizontal: 14,
         marginBottom: 16,
     },
+    errorText: {
+        flex: 1,
+    },
     field: {
-        marginBottom: 20,
+        marginBottom: 16,
     },
     optionsRow: {
         flexDirection: "row",
         justifyContent: "space-between",
         alignItems: "center",
-        marginBottom: 32,
+        marginBottom: 20,
     },
     checkboxContainer: {
         flexDirection: "row",
         alignItems: "center",
-        gap: 8,
+        gap: 10,
     },
     checkbox: {
-        width: 20,
-        height: 20,
+        width: 22,
+        height: 22,
         borderRadius: 6,
-        borderWidth: 1,
-        backgroundColor: "transparent",
+        borderWidth: 1.5,
         justifyContent: "center",
         alignItems: "center",
     },
-
-    primaryButton: {
-        borderRadius: 16,
-
-        marginBottom: 12,
-    },
-    otpButton: {
-        justifyContent: "center",
+    orRow: {
+        flexDirection: "row",
         alignItems: "center",
+        gap: 12,
+        marginVertical: 16,
     },
-
+    orLine: {
+        flex: 1,
+        height: StyleSheet.hairlineWidth,
+    },
+    spacer: {
+        flex: 1,
+        minHeight: 28,
+    },
     signupRow: {
         flexDirection: "row",
+        flexWrap: "wrap",
         justifyContent: "center",
         alignItems: "center",
-        marginTop: 10,
+        paddingHorizontal: 20,
     },
 });

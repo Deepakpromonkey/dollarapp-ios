@@ -2,10 +2,14 @@ import AppButton from "@/components/AppButton";
 import AppText from "@/components/AppText";
 import NavHeader from "@/components/NavHeader";
 import OtpInput from "@/components/signup/OtpInput";
+import Card from "@/components/ui/Card";
+import Chip from "@/components/ui/Chip";
+import IconBadge from "@/components/ui/IconBadge";
+import StickyFooter from "@/components/ui/StickyFooter";
 import { useAppTheme } from "@/hooks/useAppTheme";
 import { api } from "@/lib/api";
 import { loadApi } from "@/lib/loadApi";
-import { MaterialIcons } from "@expo/vector-icons";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import {
@@ -129,6 +133,7 @@ export default function DeliveredReceiverFormScreen() {
 
     return (
         <SafeAreaView
+            edges={["top"]}
             style={[styles.screen, { backgroundColor: theme.background }]}>
             <NavHeader title="Delivered at Receiver" />
 
@@ -137,171 +142,145 @@ export default function DeliveredReceiverFormScreen() {
                     <ActivityIndicator color={theme.primaryButton} />
                 </View>
             ) : (
-                <KeyboardAwareScrollView
-                    enableOnAndroid
-                    extraScrollHeight={24}
-                    keyboardShouldPersistTaps="handled"
-                    showsVerticalScrollIndicator={false}
-                    contentContainerStyle={styles.content}>
+                <>
+                    <KeyboardAwareScrollView
+                        enableOnAndroid
+                        extraScrollHeight={24}
+                        keyboardShouldPersistTaps="handled"
+                        showsVerticalScrollIndicator={false}
+                        contentContainerStyle={styles.content}>
 
-                    {/* Header row */}
-                    <View style={styles.confirmRow}>
-                        <AppText
-                            variant="body"
-                            style={[styles.confirmTitle, { color: theme.text }]}>
-                            Confirm delivery
-                        </AppText>
+                        {/* Title */}
+                        <View style={styles.titleArea}>
+                            <AppText variant="h2" style={{ color: theme.text, flex: 1 }}>
+                                Confirm delivery
+                            </AppText>
+                            {prefill && (
+                                <Chip label="Pre-filled" tone="brand" icon="lightning-bolt" />
+                            )}
+                        </View>
+
                         {prefill && (
-                            <View
-                                style={[
-                                    styles.prefilledBadge,
-                                    { backgroundColor: "#E8EDFF" },
-                                ]}>
-                                <MaterialIcons
-                                    name="bolt"
-                                    size={14}
-                                    color="#4B6BFF"
-                                />
-                                <AppText
-                                    variant="tiny"
-                                    style={{
-                                        color: "#4B6BFF",
-                                        fontWeight: "600",
-                                    }}>
-                                    PRE-FILLED
-                                </AppText>
-                            </View>
+                            <>
+                                <Card>
+                                    <InfoRow
+                                        icon="calendar-clock"
+                                        label="Appointment #"
+                                        value={prefill.appointment_number}
+                                        theme={theme}
+                                    />
+                                    <View style={[styles.divider, { backgroundColor: theme.border }]} />
+                                    <InfoRow
+                                        icon="phone-outline"
+                                        label="Phone"
+                                        value={prefill.phone}
+                                        theme={theme}
+                                    />
+                                </Card>
+
+                                <Card>
+                                    <AppText
+                                        variant="h3"
+                                        style={{ ...styles.sectionLabel, color: theme.text }}>
+                                        Vehicle details
+                                    </AppText>
+                                    <View style={styles.twoCol}>
+                                        <InfoRow
+                                            icon="truck-outline"
+                                            label="Tractor"
+                                            value={prefill.tractor}
+                                            theme={theme}
+                                            flex
+                                        />
+                                        <InfoRow
+                                            icon="truck-trailer"
+                                            label="Trailer"
+                                            value={prefill.trailer}
+                                            theme={theme}
+                                            flex
+                                        />
+                                    </View>
+                                </Card>
+
+                                <Card>
+                                    <AppText
+                                        variant="h3"
+                                        style={{ ...styles.sectionLabel, color: theme.text }}>
+                                        Compliance
+                                    </AppText>
+                                    <View style={styles.twoCol}>
+                                        <InfoRow
+                                            icon="card-text-outline"
+                                            label="License plate"
+                                            value={prefill.license_plate}
+                                            theme={theme}
+                                            flex
+                                        />
+                                        <InfoRow
+                                            icon="seal-variant"
+                                            label="Seal"
+                                            value={prefill.seal}
+                                            theme={theme}
+                                            flex
+                                        />
+                                    </View>
+                                </Card>
+                            </>
                         )}
-                    </View>
 
-                    {prefill && (
-                        <>
-                            <View
-                                style={[
-                                    styles.card,
-                                    { backgroundColor: theme.card },
-                                ]}>
-                                <InfoRow
-                                    label="APPOINTMENT #"
-                                    value={prefill.appointment_number}
-                                    theme={theme}
-                                />
-                                <InfoRow
-                                    label="PHONE"
-                                    value={prefill.phone}
-                                    theme={theme}
-                                />
-                            </View>
+                        {/* OTP */}
+                        <Card>
+                            <AppText
+                                variant="h3"
+                                style={{ color: theme.text }}>
+                                Receiver OTP
+                            </AppText>
+                            <AppText
+                                variant="caption"
+                                style={{ color: theme.secondaryText, marginTop: 6 }}>
+                                {sentTo
+                                    ? `Code sent to the receiver contact (${sentTo}). Ask them to read it out.`
+                                    : "Send a code to the receiver contact, then ask them to read it out to you."}
+                            </AppText>
 
-                            <View
-                                style={[
-                                    styles.card,
-                                    { backgroundColor: theme.card },
-                                ]}>
-                                <AppText
-                                    variant="tiny"
-                                    style={[
-                                        styles.sectionLabel,
-                                        { color: theme.secondaryText },
-                                    ]}>
-                                    VEHICLE DETAILS
-                                </AppText>
-                                <View style={styles.twoCol}>
-                                    <InfoRow
-                                        label="TRACTOR"
-                                        value={prefill.tractor}
-                                        theme={theme}
-                                        flex
-                                    />
-                                    <InfoRow
-                                        label="TRAILER"
-                                        value={prefill.trailer}
-                                        theme={theme}
-                                        flex
-                                    />
-                                </View>
-                            </View>
+                            <AppButton
+                                title={
+                                    sendingOtp
+                                        ? "Sending..."
+                                        : sentTo
+                                          ? "Resend code"
+                                          : "Send code to receiver"
+                                }
+                                icon="message-processing-outline"
+                                variant="secondary"
+                                onPress={sendOtp}
+                                loading={sendingOtp}
+                                style={styles.sendOtpBtn}
+                            />
 
-                            <View
-                                style={[
-                                    styles.card,
-                                    { backgroundColor: theme.card },
-                                ]}>
-                                <AppText
-                                    variant="tiny"
-                                    style={[
-                                        styles.sectionLabel,
-                                        { color: theme.secondaryText },
-                                    ]}>
-                                    COMPLIANCE
-                                </AppText>
-                                <View style={styles.twoCol}>
-                                    <InfoRow
-                                        label="LICENSE PLATE"
-                                        value={prefill.license_plate}
-                                        theme={theme}
-                                        flex
-                                    />
-                                    <InfoRow
-                                        label="SEAL"
-                                        value={prefill.seal}
-                                        theme={theme}
-                                        flex
-                                    />
-                                </View>
-                            </View>
-                        </>
-                    )}
+                            <OtpInput
+                                value={otp}
+                                onChange={(v) => {
+                                    setOtp(v);
+                                    setOtpError(false);
+                                }}
+                                hasError={otpError}
+                                autoFocus={false}
+                            />
+                        </Card>
+                    </KeyboardAwareScrollView>
 
-                    {/* OTP */}
-                    <View
-                        style={[styles.card, { backgroundColor: theme.card }]}>
-                        <AppText
-                            variant="body"
-                            style={[styles.otpTitle, { color: theme.text }]}>
-                            Receiver OTP
-                        </AppText>
-                        <AppText
-                            variant="caption"
-                            style={{ color: theme.secondaryText }}>
-                            {sentTo
-                                ? `Code sent to the receiver contact (${sentTo}). Ask them to read it out.`
-                                : "Send a code to the receiver contact, then ask them to read it out to you."}
-                        </AppText>
-
+                    {/* The main action, kept at the bottom of the screen. */}
+                    <StickyFooter>
                         <AppButton
-                            title={
-                                sendingOtp
-                                    ? "Sending..."
-                                    : sentTo
-                                      ? "Resend code"
-                                      : "Send code to receiver"
-                            }
-                            variant="secondary"
-                            onPress={sendOtp}
-                            loading={sendingOtp}
-                            style={styles.sendOtpBtn}
+                            title="Confirm delivery"
+                            icon="package-variant-closed-check"
+                            onPress={handleSubmit}
+                            loading={submitting}
+                            disabled={!otpFilled || submitting}
                         />
-
-                        <OtpInput
-                            value={otp}
-                            onChange={(v) => {
-                                setOtp(v);
-                                setOtpError(false);
-                            }}
-                            hasError={otpError}
-                            autoFocus={false}
-                        />
-                    </View>
-
-                    <AppButton
-                        title="Confirm Delivery"
-                        onPress={handleSubmit}
-                        loading={submitting}
-                        disabled={!otpFilled || submitting}
-                        style={styles.submitBtn}
-                    />
-                </KeyboardAwareScrollView>
+                    </StickyFooter>
+                </>
             )}
         </SafeAreaView>
     );
@@ -309,27 +288,26 @@ export default function DeliveredReceiverFormScreen() {
 
 
 interface InfoRowProps {
+    icon: keyof typeof MaterialCommunityIcons.glyphMap;
     label: string;
     value: string;
     theme: ReturnType<typeof import("@/hooks/useAppTheme").useAppTheme>;
     flex?: boolean;
 }
 
-function InfoRow({ label, value, theme, flex }: InfoRowProps) {
+/* An info line: a small tinted badge, then a grey label over the value. */
+function InfoRow({ icon, label, value, theme, flex }: InfoRowProps) {
     return (
-        <View style={flex ? { flex: 1 } : undefined}>
-            <AppText
-                variant="tiny"
-                style={{
-                    color: theme.secondaryText,
-                    letterSpacing: 0.6,
-                    marginBottom: 4,
-                }}>
-                {label}
-            </AppText>
-            <AppText variant="label1" style={{ color: theme.text }}>
-                {value || "—"}
-            </AppText>
+        <View style={[styles.infoRow, flex ? styles.infoCell : null]}>
+            <IconBadge icon={icon} size="sm" />
+            <View style={styles.infoText}>
+                <AppText variant="tiny" style={{ color: theme.secondaryText }}>
+                    {label}
+                </AppText>
+                <AppText variant="label" style={{ color: theme.text, marginTop: 1 }}>
+                    {value || "—"}
+                </AppText>
+            </View>
         </View>
     );
 }
@@ -343,53 +321,46 @@ const styles = StyleSheet.create({
         alignItems: "center",
     },
     content: {
-        padding: 16,
+        paddingHorizontal: 16,
+        paddingTop: 4,
+        paddingBottom: 32,
         gap: 12,
-        paddingBottom: 48,
     },
-    confirmRow: {
+    titleArea: {
         flexDirection: "row",
         alignItems: "center",
-        justifyContent: "space-between",
+        gap: 10,
         paddingHorizontal: 4,
-        marginBottom: 4,
+        marginBottom: 2,
     },
-    confirmTitle: {
-        fontSize: 18,
-        fontWeight: "700",
+    // Each group in its own white card.
+    sectionLabel: {
+        marginBottom: 12,
     },
-    prefilledBadge: {
+    infoRow: {
         flexDirection: "row",
         alignItems: "center",
-        gap: 4,
-        paddingHorizontal: 10,
-        paddingVertical: 5,
-        borderRadius: 20,
-    },
-    card: {
-        borderRadius: 16,
-        padding: 16,
         gap: 12,
     },
-    sectionLabel: {
-        letterSpacing: 0.8,
-        fontWeight: "600",
+    infoCell: {
+        flex: 1,
+    },
+    infoText: {
+        flex: 1,
+        minWidth: 0,
+    },
+    // A hairline between rows, starting after the badge.
+    divider: {
+        height: StyleSheet.hairlineWidth,
+        marginLeft: 44,
+        marginVertical: 12,
     },
     twoCol: {
         flexDirection: "row",
-        gap: 16,
-    },
-    otpTitle: {
-        fontWeight: "700",
-        fontSize: 16,
+        gap: 12,
     },
     sendOtpBtn: {
-        marginTop: 12,
-        marginBottom: 4,
-    },
-    submitBtn: {
-        borderRadius: 16,
-        height: 56,
-        marginTop: 4,
+        marginTop: 14,
+        marginBottom: 16,
     },
 });

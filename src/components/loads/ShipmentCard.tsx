@@ -1,4 +1,9 @@
 import AppText from "@/components/AppText";
+import Card from "@/components/ui/Card";
+import IconBadge from "@/components/ui/IconBadge";
+import RouteStops from "@/components/ui/RouteStops";
+import { Fonts } from "@/constants/fonts";
+import { Radius, type AppTheme } from "@/constants/theme";
 import { useAppTheme } from "@/hooks/useAppTheme";
 import type { Shipment, ShipmentStop } from "@/types/shipment";
 import {
@@ -8,7 +13,8 @@ import {
     stopSubtitle,
     stopTitle,
 } from "@/utils/stops";
-import { Pressable, StyleSheet, View } from "react-native";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { StyleSheet, View, type ViewStyle } from "react-native";
 
 interface Props {
     shipment: Shipment;
@@ -16,32 +22,75 @@ interface Props {
     onPress?: () => void;
 }
 
-function getStatusColor(
-    status: string,
-    primary: string,
-    secondary: string,
-    err: string,
-) {
+export interface StatusTone {
+    /** Text on the chip. */
+    color: string;
+    /** The chip's fill. */
+    bg: string;
+    /** The live dot, only while the load is under way. */
+    dot?: string;
+    /** The grey, neutral chip (it needs another fill on a grey card). */
+    neutral?: boolean;
+}
+
+/*
+| Status as a tinted pill: green with a live dot while the load is active,
+| blue when it is coming up, grey once it is done.
+*/
+export function statusTone(status: string, theme: AppTheme): StatusTone {
     switch (status) {
         case "Active":
-            return primary;
+            return { color: theme.successText, bg: theme.successTint, dot: theme.success };
         case "Upcoming":
-            return primary;
-        case "Past":
-            return err;
+            return { color: theme.accentText, bg: theme.accentTint };
         default:
-            return primary;
+            return { color: theme.secondaryText, bg: theme.cardSecondary, neutral: true };
     }
 }
 
-/** "2026-10-14 · 11:00 India", leaving out whatever the broker did not fill in. */
+/**
+ * The load's status as a small pill. `onGrey` is for a chip sitting on a grey
+ * card, where the grey "Past" pill would otherwise vanish into it.
+ */
+export function StatusChip({
+    status,
+    onGrey = false,
+    style,
+}: {
+    status: string;
+    onGrey?: boolean;
+    style?: ViewStyle;
+}) {
+    const theme = useAppTheme();
+    const tone = statusTone(status, theme);
+    const bg = onGrey && tone.neutral ? theme.card : tone.bg;
+
+    return (
+        <View style={[styles.chip, { backgroundColor: bg }, style]}>
+            {tone.dot ? (
+                <View style={[styles.chipDot, { backgroundColor: tone.dot }]} />
+            ) : null}
+            <AppText variant="tiny" style={[styles.chipText, { color: tone.color }]}>
+                {status}
+            </AppText>
+        </View>
+    );
+}
+
+/** "2026-10-14, 11:00 India", leaving out whatever the broker did not fill in. */
 export function appointmentLine(stop: ShipmentStop): string {
     const { date, time, timezone } = stopAppointment(stop);
     return [date, time ? [time, timezone].filter(Boolean).join(" ") : null]
         .filter(Boolean)
-        .join(" · ");
+        .join(", ");
 }
 
+/*
+| A white card per load, drawn as a trip: the load number beside a truck
+| badge with its status, the route as a green pickup dot and a red drop pin
+| on a dotted line, then the truck, carrier and stop count. The active load
+| gets a blue edge so it stands out in the list.
+*/
 export default function ShipmentCard({ shipment, isActive = false, onPress }: Props) {
     const theme = useAppTheme();
 
@@ -49,264 +98,136 @@ export default function ShipmentCard({ shipment, isActive = false, onPress }: Pr
     const pickup = originStop(stops);
     const delivery = destinationStop(stops);
 
-    const statusColor = getStatusColor(
-        shipment.status,
-        theme.primaryButton,
-        theme.secondaryButton,
-        theme.err,
-    );
-
     return (
-        <Pressable
+        <Card
             onPress={onPress}
             disabled={!onPress}
-            style={({ pressed }) => [
+            padding={16}
+            style={[
                 styles.card,
-                { backgroundColor: theme.card },
-                isActive && {
-                    borderWidth: 1.5,
-                    borderColor: statusColor + "33",
-                },
-                { opacity: pressed && !!onPress ? 0.85 : 1 },
+                isActive && { borderColor: theme.primaryButton, borderWidth: 1.5 },
             ]}>
             <View style={styles.header}>
+                <IconBadge icon="truck-outline" tone={isActive ? "brand" : "grey"} />
                 <AppText
-                    variant="body"
-                    style={{ color: theme.text, flex: 1, marginRight: 10 }}
+                    variant="title"
+                    style={[styles.proNumber, { color: theme.text }]}
                     numberOfLines={1}>
                     {shipment.pro_number || shipment.shipment_no}
                 </AppText>
-                <View
-                    style={[
-                        styles.statusBadge,
-                        { borderColor: statusColor },
-                    ]}>
-                    <View
-                        style={[
-                            styles.statusDot,
-                            { backgroundColor: statusColor },
-                        ]}
-                    />
-                    <AppText variant="tiny" style={{ color: statusColor }}>
-                        {shipment.status}
-                    </AppText>
-                </View>
+                <StatusChip status={shipment.status} />
             </View>
 
-            <View style={styles.routeRow}>
-                <View style={styles.timelineCol}>
-                    <View
-                        style={[
-                            styles.dotEmpty,
-                            { borderColor: theme.secondaryText },
-                        ]}
-                    />
-                    <View
-                        style={[
-                            styles.line,
-                            { backgroundColor: statusColor },
-                        ]}
-                    />
-                    <View
-                        style={[
-                            styles.dotFilled,
-                            { backgroundColor: statusColor },
-                        ]}
-                    />
-                </View>
-
-                <View style={styles.routeTextCol}>
-                    <StopLine stop={pickup} timeColor={theme.secondaryText} />
-                    <StopLine stop={delivery} timeColor={statusColor} />
-                </View>
-            </View>
-
-            <View
-                style={[
-                    styles.divider,
-                    { backgroundColor: theme.cardSecondary },
+            <RouteStops
+                dense
+                points={[
+                    stopPoint("pickup", pickup),
+                    stopPoint("drop", delivery),
                 ]}
             />
 
-            <View style={styles.infoRow}>
-                <View
-                    style={[
-                        styles.infoBox,
-                        { backgroundColor: theme.cardSecondary },
-                    ]}>
-                    <AppText
-                        variant="tiny"
-                        style={[styles.infoLabel, { color: theme.secondaryText }]}>
-                        TRUCK
-                    </AppText>
-                    <AppText
-                        variant="label1"
-                        style={{ color: theme.text, marginTop: 4 }}
-                        numberOfLines={1}>
-                        {shipment.truck_number || "—"}
-                    </AppText>
-                </View>
+            <View style={[styles.divider, { backgroundColor: theme.border }]} />
 
-                <View
-                    style={[
-                        styles.infoBox,
-                        { backgroundColor: theme.cardSecondary },
-                    ]}>
-                    <AppText
-                        variant="tiny"
-                        style={[styles.infoLabel, { color: theme.secondaryText }]}>
-                        CARRIER
-                    </AppText>
-                    <AppText
-                        variant="label1"
-                        style={{ color: theme.text, marginTop: 4 }}
-                        numberOfLines={1}>
-                        {shipment.carrier_name || "—"}
-                    </AppText>
-                </View>
+            <View style={styles.meta}>
+                <MetaItem icon="truck-outline" value={shipment.truck_number || "—"} />
+                <MetaItem icon="domain" value={shipment.carrier_name || "—"} wide />
+                <MetaItem
+                    icon="map-marker-path"
+                    value={`${stops.length} ${stops.length === 1 ? "stop" : "stops"}`}
+                />
             </View>
-
-            <View style={styles.footer}>
-                <AppText
-                    variant="caption"
-                    style={{ color: theme.secondaryText }}>
-                    STATUS:{" "}
-                    <AppText variant="caption" style={{ color: statusColor }}>
-                        {shipment.status.toUpperCase()}
-                    </AppText>
-                </AppText>
-                <AppText
-                    variant="caption"
-                    style={{ color: theme.secondaryText }}>
-                    {stops.length} {stops.length === 1 ? "STOP" : "STOPS"}
-                </AppText>
-            </View>
-        </Pressable>
+        </Card>
     );
 }
 
-function StopLine({ stop, timeColor }: { stop?: ShipmentStop; timeColor: string }) {
+/** A stop as a route point; a missing stop shows a dash, as before. */
+function stopPoint(kind: "pickup" | "drop", stop?: ShipmentStop) {
+    if (!stop) return { kind, title: "—" };
+    return {
+        kind,
+        title: stopTitle(stop),
+        subtitle: stopSubtitle(stop),
+        meta: appointmentLine(stop) || null,
+    };
+}
+
+function MetaItem({
+    icon,
+    value,
+    wide = false,
+}: {
+    icon: keyof typeof MaterialCommunityIcons.glyphMap;
+    value: string;
+    wide?: boolean;
+}) {
     const theme = useAppTheme();
 
-    if (!stop) {
-        return (
-            <View style={styles.routeStop}>
-                <AppText variant="label1" style={{ color: theme.secondaryText }}>
-                    —
-                </AppText>
-            </View>
-        );
-    }
-
-    const subtitle = stopSubtitle(stop);
-    const when = appointmentLine(stop);
-
     return (
-        <View style={styles.routeStop}>
+        <View style={[styles.metaItem, wide && styles.metaWide]}>
+            <MaterialCommunityIcons name={icon} size={16} color={theme.secondaryText} />
             <AppText
-                variant="label1"
-                style={{ color: theme.text }}
+                variant="caption"
+                style={[styles.metaValue, { color: theme.text }]}
                 numberOfLines={1}>
-                {stopTitle(stop)}
+                {value}
             </AppText>
-            {subtitle ? (
-                <AppText
-                    variant="tiny"
-                    style={{ color: theme.secondaryText }}
-                    numberOfLines={1}>
-                    {subtitle}
-                </AppText>
-            ) : null}
-            {when ? (
-                <AppText variant="caption" style={{ color: timeColor }}>
-                    {when}
-                </AppText>
-            ) : null}
         </View>
     );
 }
 
 const styles = StyleSheet.create({
     card: {
-        borderRadius: 16,
-        padding: 16,
-        marginBottom: 12,
+        gap: 14,
     },
     header: {
         flexDirection: "row",
-        justifyContent: "space-between",
         alignItems: "center",
-        marginBottom: 16,
+        gap: 12,
     },
-    statusBadge: {
+    proNumber: {
+        flex: 1,
+        fontFamily: Fonts.bold,
+        fontSize: 17,
+    },
+    chip: {
         flexDirection: "row",
         alignItems: "center",
-        gap: 5,
-        borderWidth: 1,
-        borderRadius: 20,
+        gap: 6,
+        borderRadius: Radius.pill,
         paddingHorizontal: 10,
         paddingVertical: 4,
     },
-    statusDot: {
-        width: 6,
-        height: 6,
-        borderRadius: 3,
+    chipDot: {
+        width: 7,
+        height: 7,
+        borderRadius: 4,
     },
-    routeRow: {
-        flexDirection: "row",
-        gap: 12,
-        marginBottom: 16,
-    },
-    timelineCol: {
-        alignItems: "center",
-        paddingTop: 4,
-        width: 14,
-    },
-    dotEmpty: {
-        width: 12,
-        height: 12,
-        borderRadius: 6,
-        borderWidth: 2,
-    },
-    line: {
-        width: 2,
-        flex: 1,
-        marginVertical: 4,
-        minHeight: 28,
-    },
-    dotFilled: {
-        width: 12,
-        height: 12,
-        borderRadius: 6,
-    },
-    routeTextCol: {
-        flex: 1,
-        gap: 20,
-    },
-    routeStop: {
-        gap: 2,
+    chipText: {
+        fontFamily: Fonts.semiBold,
+        fontSize: 12.5,
     },
     divider: {
-        height: 1,
-        marginBottom: 12,
+        height: StyleSheet.hairlineWidth,
     },
-    infoRow: {
+    meta: {
         flexDirection: "row",
-        gap: 10,
-        marginBottom: 14,
-    },
-    infoBox: {
-        flex: 1,
-        borderRadius: 10,
-        padding: 10,
-    },
-    infoLabel: {
-        letterSpacing: 0.8,
-        textTransform: "uppercase",
-    },
-    footer: {
-        flexDirection: "row",
-        justifyContent: "space-between",
         alignItems: "center",
+        gap: 14,
+    },
+    metaItem: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 6,
+        flexShrink: 0,
+        maxWidth: "35%",
+    },
+    metaWide: {
+        flex: 1,
+        flexShrink: 1,
+        maxWidth: undefined,
+    },
+    metaValue: {
+        fontFamily: Fonts.semiBold,
+        flexShrink: 1,
     },
 });

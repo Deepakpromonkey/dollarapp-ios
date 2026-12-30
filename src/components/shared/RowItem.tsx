@@ -1,22 +1,24 @@
 import AppText from "@/components/AppText";
+import Chip from "@/components/ui/Chip";
+import IconBadge, { type Tone } from "@/components/ui/IconBadge";
 import { useAppTheme } from "@/hooks/useAppTheme";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
 export type RowItemStatus = "verified" | "pending" | "required";
 
-const STATUS_CFG: Record<
-    RowItemStatus,
-    { label: string; color: string; bg: string }
-> = {
-    verified: { label: "VERIFIED", color: "#22C55E", bg: "#22C55E18" },
-    pending: { label: "VERIFY", color: "#2563EB", bg: "#2563EB18" },
-    required: { label: "REQUIRED", color: "#9CA3AF", bg: "#9CA3AF18" },
+/* The chip at the end of a row: its words and its tone. */
+const STATUS: Record<RowItemStatus, { label: string; tone: Tone }> = {
+    verified: { label: "Verified", tone: "green" },
+    pending: { label: "Verify", tone: "brand" },
+    required: { label: "Required", tone: "grey" },
 };
 
 interface RowItemProps {
-    icon: ReactNode;
+    /** The icon in the tinted square at the start of the row. */
+    icon: keyof typeof MaterialCommunityIcons.glyphMap;
+    /** The square's tint. Destructive rows are always red. */
+    tone?: Tone;
     title: string;
     subtitle?: string;
 
@@ -32,11 +34,22 @@ interface RowItemProps {
     external?: boolean;
 
     statusIcon?: boolean;
+
+    /** A hairline under the row, starting after the icon. Leave it off on a list's last row. */
+    divider?: boolean;
+
     onPress?: () => void;
 }
 
+/*
+| One row of a menu card: the icon in a tinted square, the title and an
+| optional line under it, then a chevron (or a status chip). Rows sit in a
+| white card with no padding of its own; the hairline between two rows starts
+| after the icon.
+*/
 export default function RowItem({
     icon,
+    tone = "brand",
     title,
     subtitle,
     status,
@@ -45,127 +58,94 @@ export default function RowItem({
     showChevron = true,
     external = false,
     statusIcon = false,
+    divider = false,
     onPress,
 }: RowItemProps) {
     const theme = useAppTheme();
-    const cfg = status ? STATUS_CFG[status] : null;
+    const cfg = status ? STATUS[status] : null;
+    const destructive = variant === "destructive";
 
-    const iconCircleBg =
-        statusIcon && status === "verified" ? "#22C55E18" : theme.cardSecondary;
-
-    const iconCircleBorder =
-        statusIcon && status === "verified" ? "#22C55E40" : "transparent";
+    const badgeTone: Tone = destructive
+        ? "red"
+        : statusIcon && status === "verified"
+          ? "green"
+          : tone;
 
     return (
-        <Pressable
-            onPress={onPress}
-            disabled={!onPress}
-            accessibilityRole={external ? "link" : "button"}
-            style={({ pressed }) => [
-                styles.row,
-                { backgroundColor: theme.card },
-                { opacity: pressed ? 0.7 : 1 },
-            ]}>
-            <View
-                style={[
-                    styles.iconCircle,
-                    {
-                        backgroundColor: iconCircleBg,
-                        borderColor: iconCircleBorder,
-                        borderWidth: statusIcon ? 1 : 0,
-                    },
-                ]}>
-                {icon}
-            </View>
+        <>
+            <Pressable
+                onPress={onPress}
+                disabled={!onPress}
+                accessibilityRole={external ? "link" : "button"}
+                style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}>
+                <IconBadge icon={icon} tone={badgeTone} size="md" />
 
-            <View style={styles.info}>
-                <AppText
-                    variant="label1"
-                    style={{
-                        color:
-                            variant === "destructive" ? theme.err : theme.text,
-                        fontWeight: "600",
-                    }}>
-                    {title}
-                </AppText>
-                {subtitle ? (
+                <View style={styles.info}>
                     <AppText
-                        variant="tiny"
-                        style={{ color: theme.secondaryText, marginTop: 1 }}>
-                        {subtitle}
+                        variant="label"
+                        style={{
+                            fontSize: 16,
+                            color: destructive ? theme.dangerText : theme.text,
+                        }}>
+                        {title}
                     </AppText>
-                ) : null}
-            </View>
+                    {subtitle ? (
+                        <AppText variant="caption" style={{ color: theme.secondaryText }}>
+                            {subtitle}
+                        </AppText>
+                    ) : null}
+                </View>
 
-            <View style={styles.right}>
-                {cfg && (
+                {cfg ? (
                     <View style={styles.badgeCol}>
                         {matchScore ? (
-                            <AppText
-                                variant="tiny"
-                                style={{
-                                    color: theme.secondaryText,
-                                    marginBottom: 2,
-                                }}>
+                            <AppText variant="tiny" style={{ color: theme.secondaryText }}>
                                 {matchScore}
                             </AppText>
                         ) : null}
-                        <View
-                            style={[styles.badge, { backgroundColor: cfg.bg }]}>
-                            <AppText
-                                variant="tiny"
-                                style={{
-                                    color: cfg.color,
-                                    fontWeight: "700",
-                                    letterSpacing: 0.4,
-                                }}>
-                                {cfg.label}
-                            </AppText>
-                        </View>
+                        <Chip label={cfg.label} tone={cfg.tone} style={styles.chip} />
                     </View>
-                )}
-                {showChevron && !cfg && (
+                ) : showChevron ? (
                     <MaterialCommunityIcons
-                        name={external ? "open-in-new" : "chevron-right"}
-                        size={external ? 18 : 22}
+                        name={external ? "arrow-top-right" : "chevron-right"}
+                        size={external ? 20 : 22}
                         color={theme.secondaryText}
                     />
-                )}
-            </View>
-        </Pressable>
+                ) : null}
+            </Pressable>
+
+            {divider ? (
+                <View style={[styles.divider, { backgroundColor: theme.border }]} />
+            ) : null}
+        </>
     );
 }
+
+/* Card edge (16) + icon square (40) + gap (12): the hairline starts under the title. */
+const DIVIDER_INSET = 68;
 
 const styles = StyleSheet.create({
     row: {
         flexDirection: "row",
         alignItems: "center",
-        paddingHorizontal: 14,
-        paddingVertical: 14,
         gap: 12,
-        borderRadius: 10,
-    },
-    iconCircle: {
-        width: 36,
-        height: 36,
-        borderRadius: 18,
-        justifyContent: "center",
-        alignItems: "center",
+        minHeight: 60,
+        paddingHorizontal: 16,
+        paddingVertical: 10,
     },
     info: {
         flex: 1,
         gap: 2,
     },
-    right: {
-        alignItems: "flex-end",
-    },
     badgeCol: {
         alignItems: "flex-end",
-        gap: 2,
+        gap: 4,
     },
-    badge: {
-        paddingHorizontal: 8,
-        paddingVertical: 4,
-        borderRadius: 6,
+    chip: {
+        alignSelf: "flex-end",
+    },
+    divider: {
+        height: StyleSheet.hairlineWidth,
+        marginLeft: DIVIDER_INSET,
     },
 });

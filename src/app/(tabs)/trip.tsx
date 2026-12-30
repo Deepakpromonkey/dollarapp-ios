@@ -12,7 +12,12 @@ import StopActionCard from "@/components/tripsteps/StopActionCard";
 import TripCard from "@/components/tripsteps/TripCard";
 import TripCompletedCard from "@/components/tripsteps/TripCompletedCard";
 import TripLoadError from "@/components/tripsteps/TripLoadError";
+import TripQuickActions from "@/components/tripsteps/TripQuickActions";
 import { TripStep } from "@/components/tripsteps/types";
+import Card from "@/components/ui/Card";
+import HeroHeader from "@/components/ui/HeroHeader";
+import { Fonts } from "@/constants/fonts";
+import { FloatShadow, Radius } from "@/constants/theme";
 import { useThemeContext } from "@/context/ThemeContext";
 import { useAppTheme } from "@/hooks/useAppTheme";
 import { useJourney } from "@/hooks/useJourney";
@@ -818,16 +823,16 @@ export default function TripScreen() {
 
   if (!shipment) {
     return (
-      <View style={[styles.screen, { backgroundColor: theme.background }]}>
-        <SafeAreaView
-          edges={["top"]}
-          style={[styles.headerWrap, { backgroundColor: theme.card }]}
-        >
-          <StatusBar backgroundColor={theme.card} barStyle={isDark ? "light-content" : "dark-content"} />
-          <LoadHeader title="No Active Load" onMenuPress={() => setDrawerOpen(true)} />
-        </SafeAreaView>
+      <View style={[styles.screen, { backgroundColor: theme.headerBg }]}>
+        <HeroHeader
+          bar={<LoadHeader onBlue onMenuPress={() => setDrawerOpen(true)} />}
+          title="My Trip"
+          overlap={SHEET_OVERLAP}
+        />
 
+        {/* A rounded sheet over the band; the band stays put while this scrolls. */}
         <ScrollView
+          style={[styles.pageSheet, { backgroundColor: theme.background }]}
           contentContainerStyle={styles.emptyWrap}
           refreshControl={
             <RefreshControl
@@ -838,20 +843,20 @@ export default function TripScreen() {
             />
           }
         >
-          <View style={[styles.emptyCard, { backgroundColor: theme.card }]}>
-            <View style={[styles.emptyIcon, { backgroundColor: theme.primaryButton + "18" }]}>
+          <Card style={styles.emptyCard} padding={24}>
+            <View style={[styles.emptyIcon, { backgroundColor: theme.accentTint }]}>
               <MaterialCommunityIcons
                 name={shipmentsError ? "cloud-alert" : "truck-outline"}
-                size={30}
-                color={theme.primaryButton}
+                size={40}
+                color={theme.accentText}
               />
             </View>
 
-            <AppText variant="title" style={[styles.emptyTitle, { color: theme.text }]}>
+            <AppText variant="h2" style={[styles.emptyTitle, { color: theme.text }]}>
               No active load
             </AppText>
 
-            <AppText variant="caption" style={[styles.emptyBody, { color: theme.secondaryText }]}>
+            <AppText variant="body" style={[styles.emptyBody, { color: theme.secondaryText }]}>
               {lastDelivered ? `Load ${lastDelivered} is delivered. ` : ""}
               When a load is active, it shows up here with your route and stops.
             </AppText>
@@ -864,23 +869,19 @@ export default function TripScreen() {
 
             <AppButton
               title="Refresh"
+              icon="refresh"
               onPress={refreshNow}
               loading={refreshingNow || shipmentsRefreshing}
               style={styles.emptyButton}
             />
 
-            <Pressable
+            <AppButton
+              title="Go to Loads"
+              variant="secondary"
               onPress={() => router.navigate("/(tabs)/loads")}
-              style={({ pressed }) => [
-                styles.emptyLink,
-                { borderColor: theme.primaryButton, opacity: pressed ? 0.7 : 1 },
-              ]}
-            >
-              <AppText variant="label" style={{ color: theme.primaryButton, fontWeight: "600" }}>
-                Go to Loads
-              </AppText>
-            </Pressable>
-          </View>
+              style={styles.emptyLink}
+            />
+          </Card>
         </ScrollView>
 
         <LoadDrawer visible={drawerOpen} onClose={() => setDrawerOpen(false)} />
@@ -890,13 +891,16 @@ export default function TripScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.background }]}>
+      {/* No bar: the map runs to the top, with round buttons floating on it. */}
       <SafeAreaView
         edges={["top"]}
-        style={[styles.headerWrap, { backgroundColor: theme.card }]}
+        style={styles.headerWrap}
         onLayout={onHeaderLayout}
+        pointerEvents="box-none"
       >
         <StatusBar backgroundColor={theme.card} barStyle={isDark ? "light-content" : "dark-content"} />
         <LoadHeader
+          floating
           title={loadLabel(shipment) ?? "Active Load"}
           live={isActivated && !isJourneyCompleted}
           onMenuPress={() => setDrawerOpen(true)}
@@ -931,8 +935,8 @@ export default function TripScreen() {
         >
           <MaterialCommunityIcons
             name="fullscreen"
-            size={20}
-            color={theme.text}
+            size={22}
+            color={theme.accentText}
           />
         </Pressable>
       </View>
@@ -956,10 +960,13 @@ export default function TripScreen() {
           />
           {/* Below the status bar and the notch, which the full-screen map runs under. */}
           <Pressable
-            style={[styles.screenBtn1, { top: insets.top + 8, backgroundColor: theme.card }]}
+            style={[
+              styles.screenBtn1,
+              { top: insets.top + 8, backgroundColor: theme.card },
+            ]}
             onPress={() => setMapFullscreen(false)}
           >
-            <MaterialCommunityIcons name="close" size={20} color={theme.text} />
+            <MaterialCommunityIcons name="close" size={22} color={theme.accentText} />
           </Pressable>
         </View>
       </Modal>
@@ -974,40 +981,19 @@ export default function TripScreen() {
         enableHandlePanningGesture
         enablePanDownToClose={false}
         backgroundStyle={{
-          backgroundColor: "transparent",
-          borderTopLeftRadius: 24,
-          borderTopRightRadius: 24,
+          backgroundColor: theme.background,
+          borderTopLeftRadius: Radius.sheet,
+          borderTopRightRadius: Radius.sheet,
         }}
+        handleIndicatorStyle={[styles.sheetHandle, { backgroundColor: theme.routeLine }]}
+        style={styles.sheetShadow}
       >
         <BottomSheetScrollView
           ref={sheetScrollRef}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.sheetContent}
         >
-          <TripCard
-            origin={pickupStop}
-            destination={deliveryStop}
-            stopCount={stops.length}
-            badge={badge}
-            shipment={shipment}
-          />
-          <View
-            style={{
-              backgroundColor: theme.background,
-              paddingBottom: 120,
-              marginTop: 20,
-              borderTopLeftRadius: 24,
-              borderTopRightRadius: 24,
-            }}
-          >
-            <View
-              style={{
-                backgroundColor: theme.card,
-                borderRadius: 20,
-                margin: 16,
-                paddingBottom: 10,
-              }}
-            >
+          <View style={styles.sheetBody}>
               {isJourneyCompleted ? (
                 <TripCompletedCard
                   loadName={loadLabel(shipment)}
@@ -1022,16 +1008,86 @@ export default function TripScreen() {
                 total={stops.length}
                 delivered={isJourneyCompleted}
                 userLocation={visibleLocation}
+                progressStops={progressOrdered}
               />
-              <View style={styles.sectionHeader}>
+
+              {/* The step's action sits right under the stop, where the half-open sheet shows it. */}
+              <View style={styles.actions}>
+                {isJourneyCompleted ? null : !journeyStep && journeyLoading ? (
+                  // Until this load's journey answers, "verified" is unknown; don't flash the verify button.
+                  <ActivityIndicator color={theme.primaryButton} style={styles.actionsLoading} />
+                ) : !isActivated ? (
+                  <ActivateLoadCard
+                    shipment={shipment}
+                    // A list from before the Done tap still names the load just delivered.
+                    blockedBy={
+                      shipment.activation_blocked_by?.uuid === dismissedUuid
+                        ? null
+                        : shipment.activation_blocked_by ?? null
+                    }
+                  />
+                ) : tripUnknown ? (
+                  progressLoading ? (
+                    <ActivityIndicator color={theme.primaryButton} style={styles.actionsLoading} />
+                  ) : (
+                    <TripLoadError
+                      message="Couldn't load your trip. Check your internet and try again."
+                      onRetry={refreshNow}
+                      retrying={refreshingNow}
+                    />
+                  )
+                ) : (
+                  <>
+                    {!equipmentVerified ? (
+                      <ArrivedShipperStep
+                        onArrive={advance}
+                        distanceToOrigin={
+                          distToOrigin === Infinity ? 0 : distToOrigin
+                        }
+                        canArrive={canArriveAtShipper}
+                        equipmentVerified={equipmentVerified}
+                        shipmentUuid={shipment.uuid}
+                      />
+                    ) : (
+                      <>
+                        {progressLoading && progressStops.length === 0 && (
+                          <ActivityIndicator color={theme.primaryButton} />
+                        )}
+
+                        {/* The stops could not be loaded: say so, rather than leave no button at all. */}
+                        {!progressLoading && progressStops.length === 0 && !!progressError && (
+                          <TripLoadError
+                            message="Couldn't load your stops. Check your internet and try again."
+                            onRetry={refreshNow}
+                            retrying={refreshingNow}
+                          />
+                        )}
+
+                        {progressStops.map((s) => (
+                          <StopActionCard
+                            key={s.stop_id}
+                            shipmentUuid={shipment.uuid}
+                            stop={s}
+                            equipmentVerified={equipmentVerified}
+                            onAdvance={(next) => {
+                              // The card also marks the journey stale, which refetches the rest.
+                              if (next.length) applyProgress(next);
+                            }}
+                          />
+                        ))}
+                      </>
+                    )}
+                  </>
+                )}
+              </View>
+
+              {/* Chat, call and the load page, one tap from the road. */}
+              <TripQuickActions shipment={shipment} />
+
+              <Card style={styles.journeyCard}>
                 <View style={styles.sectionLabelRow}>
-                  <AppText
-                    variant="label"
-                    style={{
-                      color: theme.secondaryText,
-                    }}
-                  >
-                    SHIPMENT JOURNEY
+                  <AppText variant="h3" style={{ color: theme.text }}>
+                    Shipment journey
                   </AppText>
 
                   <Pressable
@@ -1044,98 +1100,41 @@ export default function TripScreen() {
                     style={({ pressed }) => [
                       styles.refreshButton,
                       {
-                        backgroundColor: theme.primaryButton + "18",
+                        backgroundColor: theme.accentTint,
                         opacity: pressed ? 0.7 : 1,
                       },
                     ]}
                   >
                     {refreshingNow ? (
-                      <ActivityIndicator size={16} color={theme.primaryButton} />
+                      <ActivityIndicator size={16} color={theme.accentText} />
                     ) : (
                       <MaterialCommunityIcons
                         name="refresh"
                         size={16}
-                        color={theme.primaryButton}
+                        color={theme.accentText}
                       />
                     )}
                     <AppText
                       variant="caption"
-                      style={{ color: theme.primaryButton, fontWeight: "600" }}
+                      style={{ color: theme.accentText, fontFamily: Fonts.semiBold }}
                     >
                       Refresh
                     </AppText>
                   </Pressable>
                 </View>
-              </View>
-              <StepTimeline steps={steps} activeIndex={currentIndex} />
+                <StepTimeline steps={steps} activeIndex={currentIndex} />
+              </Card>
 
-              {isJourneyCompleted ? null : !journeyStep && journeyLoading ? (
-                // Until this load's journey answers, "verified" is unknown; don't flash the verify button.
-                <ActivityIndicator color={theme.primaryButton} style={styles.actionsLoading} />
-              ) : !isActivated ? (
-                <ActivateLoadCard
-                  shipment={shipment}
-                  // A list from before the Done tap still names the load just delivered.
-                  blockedBy={
-                    shipment.activation_blocked_by?.uuid === dismissedUuid
-                      ? null
-                      : shipment.activation_blocked_by ?? null
-                  }
-                />
-              ) : tripUnknown ? (
-                progressLoading ? (
-                  <ActivityIndicator color={theme.primaryButton} style={styles.actionsLoading} />
-                ) : (
-                  <TripLoadError
-                    message="Couldn't load your trip. Check your internet and try again."
-                    onRetry={refreshNow}
-                    retrying={refreshingNow}
-                  />
-                )
-              ) : (
-                <>
-                  {!equipmentVerified ? (
-                    <ArrivedShipperStep
-                      onArrive={advance}
-                      distanceToOrigin={
-                        distToOrigin === Infinity ? 0 : distToOrigin
-                      }
-                      canArrive={canArriveAtShipper}
-                      equipmentVerified={equipmentVerified}
-                      shipmentUuid={shipment.uuid}
-                    />
-                  ) : (
-                    <>
-                      {progressLoading && progressStops.length === 0 && (
-                        <ActivityIndicator color={theme.primaryButton} />
-                      )}
-
-                      {/* The stops could not be loaded: say so, rather than leave no button at all. */}
-                      {!progressLoading && progressStops.length === 0 && !!progressError && (
-                        <TripLoadError
-                          message="Couldn't load your stops. Check your internet and try again."
-                          onRetry={refreshNow}
-                          retrying={refreshingNow}
-                        />
-                      )}
-
-                      {progressStops.map((s) => (
-                        <StopActionCard
-                          key={s.stop_id}
-                          shipmentUuid={shipment.uuid}
-                          stop={s}
-                          equipmentVerified={equipmentVerified}
-                          onAdvance={(next) => {
-                            // The card also marks the journey stale, which refetches the rest.
-                            if (next.length) applyProgress(next);
-                          }}
-                        />
-                      ))}
-                    </>
-                  )}
-                </>
-              )}
-            </View>
+              <TripCard
+                origin={pickupStop}
+                destination={deliveryStop}
+                stopCount={stops.length}
+                badge={badge}
+                shipment={shipment}
+                stops={stops}
+                progress={progressOrdered}
+                currentStopId={isJourneyCompleted ? null : focusProgress?.stop_id ?? null}
+              />
           </View>
         </BottomSheetScrollView>
       </BottomSheet>
@@ -1144,6 +1143,9 @@ export default function TripScreen() {
     </View>
   );
 }
+
+/* How far the rounded sheet reaches up over the blue band. */
+const SHEET_OVERLAP = 24;
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
@@ -1164,80 +1166,92 @@ const styles = StyleSheet.create({
   },
   screenBtn: {
     alignSelf: "flex-end",
-    marginTop: 12,
-    marginRight: 20,
+    marginTop: 10,
+    marginRight: 16,
     width: 44,
     height: 44,
     borderRadius: 22,
     justifyContent: "center",
     alignItems: "center",
+    ...FloatShadow,
   },
   screenBtn1: {
     position: "absolute",
-    right: 20,
+    right: 16,
     width: 44,
     height: 44,
     borderRadius: 22,
     justifyContent: "center",
     alignItems: "center",
+    ...FloatShadow,
   },
   fullscreenMap: { flex: 1 },
   sheetContent: { gap: 0 },
-  sectionHeader: { paddingHorizontal: 16, paddingTop: 20, paddingBottom: 4 },
+  // White cards on the page-colored sheet: the next stop, its action, the journey, the load details.
+  sheetBody: { paddingTop: 4, paddingBottom: 32 },
+  sheetHandle: { width: 40, height: 5, borderRadius: 3 },
+  sheetShadow: {
+    shadowColor: "#000000",
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.12,
+    shadowRadius: 16,
+    elevation: 12,
+  },
+  // The step cards bring their own spacing.
+  actions: {},
+  journeyCard: { marginHorizontal: 16, marginTop: 12, gap: 14 },
   sectionLabelRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     gap: 8,
   },
-  // Same pill as the stop card's Navigate button.
   refreshButton: {
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderRadius: 18,
+    paddingHorizontal: 12,
+    height: 34,
+    borderRadius: Radius.pill,
   },
   actionsLoading: { marginVertical: 16 },
+  // The rounded sheet that sits over the bottom of the blue band.
+  pageSheet: {
+    flex: 1,
+    marginTop: -SHEET_OVERLAP,
+    borderTopLeftRadius: Radius.sheet,
+    borderTopRightRadius: Radius.sheet,
+  },
   emptyWrap: {
     flexGrow: 1,
-    justifyContent: "center",
-    padding: 16,
-    paddingBottom: 120,
+    paddingHorizontal: 16,
+    paddingTop: 20,
+    paddingBottom: 40,
   },
   emptyCard: {
-    borderRadius: 20,
-    padding: 24,
     alignItems: "center",
     gap: 10,
   },
   emptyIcon: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
+    width: 88,
+    height: 88,
+    borderRadius: 44,
     justifyContent: "center",
     alignItems: "center",
-    marginBottom: 4,
+    marginBottom: 8,
   },
   emptyTitle: {
-    fontWeight: "700",
     textAlign: "center",
   },
   emptyBody: {
     textAlign: "center",
-    lineHeight: 20,
+    maxWidth: 320,
   },
   emptyButton: {
     alignSelf: "stretch",
-    marginTop: 8,
+    marginTop: 20,
   },
   emptyLink: {
     alignSelf: "stretch",
-    height: 52,
-    borderRadius: 12,
-    borderWidth: 1.5,
-    justifyContent: "center",
-    alignItems: "center",
   },
 });

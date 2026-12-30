@@ -1,5 +1,11 @@
+import AppButton from "@/components/AppButton";
 import AppText from "@/components/AppText";
+import Chip from "@/components/ui/Chip";
+import IconBadge from "@/components/ui/IconBadge";
+import { Fonts } from "@/constants/fonts";
+import { Palette, Radius } from "@/constants/theme";
 import { useAppTheme } from "@/hooks/useAppTheme";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { getPositionWithin } from "@/utils/currentPosition";
 import { CameraType, CameraView, useCameraPermissions } from "expo-camera";
 // import Constants from "expo-constants";
@@ -40,6 +46,9 @@ export interface LiveCameraProps {
     showFlip?: boolean;
 
     showCapture?: boolean;
+
+    /** What is being photographed, shown in a pill under the close button, e.g. "Proof of delivery". */
+    title?: string;
 }
 
 // function getDeviceIP(): string {
@@ -65,6 +74,7 @@ function LiveCamera({
     style,
     showFlip = true,
     showCapture = true,
+    title,
 }: LiveCameraProps) {
     const theme = useAppTheme();
     const insets = useSafeAreaInsets();
@@ -251,13 +261,8 @@ function LiveCamera({
 
     if (!cameraPermission || cameraPermission.status === "undetermined") {
         return (
-            <View
-                style={[
-                    styles.centered,
-                    { backgroundColor: theme.background },
-                    style,
-                ]}>
-                <ActivityIndicator color={theme.primaryButton} />
+            <View style={[styles.centered, style]}>
+                <ActivityIndicator color={OVERLAY_TEXT} />
             </View>
         );
     }
@@ -273,59 +278,56 @@ function LiveCamera({
 
 
                 <View style={styles.permissionIconWrap}>
-                    <AppText style={styles.permissionIcon}>📷</AppText>
+                    <MaterialCommunityIcons
+                        name="camera-outline"
+                        size={72}
+                        color="rgba(255,255,255,0.18)"
+                    />
                 </View>
 
-      
+                {/* A bottom sheet over the black camera area. */}
                 <View
                     style={[
                         styles.permissionCard,
-                        { backgroundColor: theme.card },
+                        {
+                            backgroundColor: theme.card,
+                            paddingBottom: Math.max(insets.bottom, 16) + 16,
+                        },
                     ]}>
      
                     <View
                         style={[
                             styles.permissionHandle,
-                            { backgroundColor: theme.cardSecondary },
+                            { backgroundColor: theme.border },
                         ]}
                     />
 
-                
-                    <View
-                        style={[
-                            styles.permissionBadge,
-                            {
-                                backgroundColor: hardDenied
-                                    ? "#FEF2F2"
-                                    : "#EFF6FF",
-                            },
-                        ]}>
-                        <AppText
-                            variant="tiny"
-                            style={{
-                                color: hardDenied ? "#EF4444" : "#2563EB",
-                                fontWeight: "700",
-                                letterSpacing: 0.6,
-                            }}>
-                            {hardDenied
-                                ? "⛔  ACCESS BLOCKED"
-                                : "🔒  PERMISSION NEEDED"}
-                        </AppText>
-                    </View>
+                    <IconBadge
+                        icon={hardDenied ? "camera-off-outline" : "camera-outline"}
+                        tone={hardDenied ? "red" : "brand"}
+                        size="lg"
+                    />
+
+                    <Chip
+                        label={hardDenied ? "Access blocked" : "Permission needed"}
+                        tone={hardDenied ? "red" : "brand"}
+                        icon={hardDenied ? "cancel" : "lock-outline"}
+                        style={styles.permissionChip}
+                    />
 
                     <AppText
-                        variant="title"
+                        variant="h2"
                         style={[
                             styles.permissionTitle,
                             { color: theme.text },
                         ]}>
                         {hardDenied
-                            ? "Camera Access Blocked"
-                            : "Camera Access Needed"}
+                            ? "Camera access blocked"
+                            : "Camera access needed"}
                     </AppText>
 
                     <AppText
-                        variant="caption"
+                        variant="body"
                         style={[
                             styles.permissionDesc,
                             { color: theme.secondaryText },
@@ -335,34 +337,24 @@ function LiveCamera({
                             : "Verification photos cannot be captured without camera access. Tap Continue to allow it."}
                     </AppText>
 
-                    <Pressable
+                    <AppButton
+                        title={hardDenied ? "Open Settings" : "Continue"}
+                        icon={hardDenied ? "cog-outline" : "camera-outline"}
                         onPress={
                             hardDenied
                                 ? () => Linking.openSettings()
                                 : requestCameraPermission
                         }
-                        style={({ pressed }) => [
-                            styles.permissionBtn,
-                            { backgroundColor: theme.primaryButton },
-                            pressed && { opacity: 0.85 },
-                        ]}>
-                        <AppText
-                            variant="label"
-                            style={{ color: "#fff", fontWeight: "600" }}>
-                            {hardDenied ? "Open Settings" : "Continue"}
-                        </AppText>
-                    </Pressable>
+                        style={styles.permissionBtn}
+                    />
 
                     {onClose && (
-                        <Pressable
+                        <AppButton
+                            title="Go back"
+                            variant="secondary"
                             onPress={onClose}
-                            style={styles.permissionDismiss}>
-                            <AppText
-                                variant="caption"
-                                style={{ color: theme.secondaryText }}>
-                                Go back
-                            </AppText>
-                        </Pressable>
+                            style={styles.permissionDismiss}
+                        />
                     )}
                 </View>
             </View>
@@ -386,56 +378,91 @@ function LiveCamera({
                 }}
             />
 
-            {onClose && (
-                <Pressable
-                    onPress={onClose}
-                    hitSlop={12}
-                    style={[styles.closeBtn, { top: insets.top + 20 }]}
-                    accessibilityLabel="Close camera">
-                    <AppText style={styles.closeBtnText}>✕</AppText>
-                </Pressable>
-            )}
+            {/*
+            | The top of the viewfinder: the photo's stamp (IP, position) on the
+            | left and the round close button on the right, then the title on
+            | its own line below them, so the title can never sit on the close
+            | button. Only the close button takes touches.
+            */}
+            <View
+                style={[styles.topOverlay, { top: insets.top + 16 }]}
+                pointerEvents="box-none">
+                <View style={styles.topRow} pointerEvents="box-none">
+                    <View style={styles.infoBar} pointerEvents="none">
+                        <View style={styles.infoRow}>
+                            <MaterialCommunityIcons
+                                name="ip-network-outline"
+                                size={14}
+                                color={OVERLAY_MUTED}
+                                style={styles.infoIcon}
+                            />
+                            <AppText variant="tiny" style={styles.infoValue}>
+                                {deviceIP}
+                            </AppText>
+                        </View>
 
-            <View style={[styles.infoBar, { top: insets.top + 20 }]}>
-                <View style={styles.infoRow}>
-                    <AppText variant="tiny" style={styles.infoLabel}>
-                        IP
-                    </AppText>
-                    <AppText variant="tiny" style={styles.infoValue}>
-                        {deviceIP}
-                    </AppText>
+                        {accessLevel === "full" && (
+                            <View style={styles.infoRow}>
+                                <MaterialCommunityIcons
+                                    name="crosshairs-gps"
+                                    size={14}
+                                    color={OVERLAY_MUTED}
+                                    style={styles.infoIcon}
+                                />
+                                <View style={styles.locationTexts}>
+                                    {/* <AppText variant="tiny" style={styles.infoValue}>
+                                        {locationText}
+                                    </AppText> */}
+                                    {coordsText ? (
+                                        <AppText
+                                            variant="tiny"
+                                            style={styles.coordsText}>
+                                            {coordsText}
+                                        </AppText>
+                                    ) : null}
+                                </View>
+                            </View>
+                        )}
+                    </View>
+
+                    {onClose && (
+                        <Pressable
+                            onPress={onClose}
+                            hitSlop={12}
+                            style={({ pressed }) => [styles.closeBtn, pressed && styles.controlPressed]}
+                            accessibilityLabel="Close camera">
+                            <MaterialCommunityIcons name="close" size={24} color={CONTROL_ICON} />
+                        </Pressable>
+                    )}
                 </View>
 
-                {accessLevel === "full" && (
-                    <View style={styles.infoRow}>
-                        <AppText variant="tiny" style={styles.infoLabel}>
-                            LOC
+                {title ? (
+                    <View style={styles.titlePill} pointerEvents="none">
+                        <AppText variant="label" numberOfLines={1} style={styles.titleText}>
+                            {title}
                         </AppText>
-                        <View style={styles.locationTexts}>
-                            {/* <AppText variant="tiny" style={styles.infoValue}>
-                                {locationText}
-                            </AppText> */}
-                            {coordsText ? (
-                                <AppText
-                                    variant="tiny"
-                                    style={styles.coordsText}>
-                                    {coordsText}
-                                </AppText>
-                            ) : null}
-                        </View>
                     </View>
-                )}
+                ) : null}
             </View>
 
             {startFailed && !cameraReady && (
                 <View style={styles.startFailed}>
+                    <MaterialCommunityIcons
+                        name="camera-off-outline"
+                        size={32}
+                        color={OVERLAY_TEXT}
+                    />
                     <AppText variant="label1" style={styles.startFailedTitle}>
                         Camera couldn&apos;t start
                     </AppText>
                     <AppText variant="caption" style={styles.startFailedBody}>
                         Try again{showFlip ? ", or flip to the other camera" : ""}.
                     </AppText>
-                    <Pressable onPress={retryCamera} hitSlop={8} style={styles.startFailedButton}>
+                    <Pressable
+                        onPress={retryCamera}
+                        hitSlop={8}
+                        style={({ pressed }) => [styles.startFailedButton, pressed && styles.controlPressed]}>
+                        <MaterialCommunityIcons name="refresh" size={18} color={CONTROL_ICON} />
                         <AppText variant="label1" style={styles.startFailedButtonText}>
                             Try again
                         </AppText>
@@ -443,16 +470,20 @@ function LiveCamera({
                 </View>
             )}
 
-            <View style={styles.controls}>
+            <View style={[styles.controls, { bottom: Math.max(insets.bottom, 16) + 20 }]}>
                 {showFlip && (
                     <Pressable
                         onPress={() =>
                             setFacing((f) => (f === "back" ? "front" : "back"))
                         }
                         hitSlop={10}
-                        style={styles.iconBtn}
+                        style={({ pressed }) => [styles.iconBtn, pressed && styles.controlPressed]}
                         accessibilityLabel="Flip camera">
-                        <AppText style={styles.iconBtnText}>⟳</AppText>
+                        <MaterialCommunityIcons
+                            name="camera-flip-outline"
+                            size={26}
+                            color={CONTROL_ICON}
+                        />
                     </Pressable>
                 )}
 
@@ -469,14 +500,22 @@ function LiveCamera({
                     </Pressable>
                 )}
 
-                {showFlip && <View style={styles.iconBtn} />}
+                {/* An empty space the flip button's size, so the shutter stays centred. */}
+                {showFlip && <View style={styles.iconSpacer} />}
             </View>
         </SafeAreaView>
     );
 }
 
+/*
+| Drawn over the live camera, so the same in light and dark mode: white
+| round controls with dark icons, white text on dark see-through pills.
+*/
 const OVERLAY_BG = "rgba(0,0,0,0.55)";
-const OVERLAY_TEXT = "#FFFFFF";
+const OVERLAY_TEXT = Palette.white;
+const OVERLAY_MUTED = "rgba(255,255,255,0.7)";
+const CONTROL_BG = Palette.white;
+const CONTROL_ICON = Palette.navy;
 
 const styles = StyleSheet.create({
     startFailed: {
@@ -486,36 +525,41 @@ const styles = StyleSheet.create({
         top: "35%",
         alignItems: "center",
         gap: 8,
-        padding: 16,
-        borderRadius: 14,
-        backgroundColor: "rgba(0,0,0,0.7)",
+        padding: 20,
+        borderRadius: Radius.xl,
+        backgroundColor: "rgba(0,0,0,0.75)",
     },
-    startFailedTitle: { color: "#FFFFFF", fontWeight: "700" },
-    startFailedBody: { color: "#E5E7EB", textAlign: "center" },
+    startFailedTitle: { color: OVERLAY_TEXT, fontFamily: Fonts.bold, fontSize: 17 },
+    startFailedBody: { color: "rgba(255,255,255,0.75)", textAlign: "center" },
     startFailedButton: {
-        marginTop: 4,
-        paddingHorizontal: 18,
-        paddingVertical: 8,
-        borderRadius: 20,
-        backgroundColor: "#FFFFFF",
+        marginTop: 8,
+        height: 44,
+        paddingHorizontal: 20,
+        borderRadius: Radius.pill,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 6,
+        backgroundColor: CONTROL_BG,
     },
-    startFailedButtonText: { color: "#111827", fontWeight: "700" },
+    startFailedButtonText: { color: CONTROL_ICON, fontFamily: Fonts.bold },
     container: {
         flex: 1,
         overflow: "hidden",
-        backgroundColor: "#000",
+        backgroundColor: Palette.black,
     },
+    // Before the camera has been allowed or refused: black, like the camera itself.
     centered: {
         flex: 1,
         justifyContent: "center",
         alignItems: "center",
         gap: 16,
         padding: 24,
+        backgroundColor: Palette.black,
     },
 
     permissionOverlay: {
         flex: 1,
-        backgroundColor: "#000",
+        backgroundColor: Palette.black,
         justifyContent: "flex-end",
     },
     permissionBg: {
@@ -527,104 +571,94 @@ const styles = StyleSheet.create({
         top: 0,
         left: 0,
         right: 0,
-        bottom: 160,
+        bottom: 220,
         justifyContent: "center",
         alignItems: "center",
     },
-    permissionIcon: {
-        fontSize: 64,
-        opacity: 0.15,
-    },
     permissionCard: {
-        borderTopLeftRadius: 28,
-        borderTopRightRadius: 28,
-        paddingHorizontal: 24,
-        paddingTop: 12,
-        paddingBottom: 36,
-        gap: 14,
+        borderTopLeftRadius: Radius.sheet,
+        borderTopRightRadius: Radius.sheet,
+        paddingHorizontal: 20,
+        paddingTop: 10,
         alignItems: "center",
-        shadowColor: "#000",
-        shadowOffset: { width: 0, height: -4 },
-        shadowOpacity: 0.12,
-        shadowRadius: 16,
-        elevation: 12,
     },
     permissionHandle: {
         width: 40,
-        height: 4,
-        borderRadius: 2,
-        marginBottom: 4,
+        height: 5,
+        borderRadius: 3,
+        marginBottom: 18,
     },
-    permissionBadge: {
-        paddingHorizontal: 12,
-        paddingVertical: 5,
-        borderRadius: 20,
+    permissionChip: {
+        alignSelf: "center",
+        marginTop: 14,
     },
     permissionTitle: {
-        fontWeight: "700",
         textAlign: "center",
+        marginTop: 10,
     },
     permissionDesc: {
         textAlign: "center",
-        lineHeight: 18,
         paddingHorizontal: 8,
+        marginTop: 6,
     },
     permissionBtn: {
-        width: "100%",
-        paddingVertical: 14,
-        borderRadius: 14,
-        alignItems: "center",
-        marginTop: 4,
+        alignSelf: "stretch",
+        marginTop: 22,
     },
     permissionDismiss: {
-        paddingVertical: 4,
+        alignSelf: "stretch",
+        marginTop: 10,
     },
 
-    // ── Close ──
-    closeBtn: {
-        flex:1,
+    // The stamp and close button, then the title under them.
+    topOverlay: {
         position: "absolute",
+        left: 16,
         right: 16,
-        width: 34,
-        height: 34,
-        borderRadius: 17,
-        backgroundColor: OVERLAY_BG,
+        gap: 12,
+        zIndex: 10,
+        elevation: 10,
+    },
+    topRow: {
+        flexDirection: "row",
+        alignItems: "flex-start",
+        justifyContent: "space-between",
+        gap: 12,
+    },
+    // ── Close: a white round button ──
+    closeBtn: {
+        width: 44,
+        height: 44,
+        borderRadius: 22,
+        backgroundColor: CONTROL_BG,
         justifyContent: "center",
         alignItems: "center",
-        zIndex: 9999,
-  elevation: 9999, 
     },
-    closeBtnText: {
-        color: OVERLAY_TEXT,
-        fontSize: 16,
-        lineHeight: 18,
-        
+    controlPressed: {
+        opacity: 0.8,
+        transform: [{ scale: 0.96 }],
     },
 
     infoBar: {
-        position: "absolute",
-        left: 16,
+        flexShrink: 1,
         backgroundColor: OVERLAY_BG,
-        borderRadius: 12,
+        borderRadius: Radius.sm,
         paddingHorizontal: 12,
-        paddingVertical: 10,
+        paddingVertical: 8,
         gap: 4,
-        maxWidth: "70%",
+        maxWidth: "75%",
     },
     infoRow: {
         flexDirection: "row",
         alignItems: "flex-start",
         gap: 6,
     },
-    infoLabel: {
-        color: "rgba(255,255,255,0.55)",
-        letterSpacing: 0.5,
-        width: 28,
+    infoIcon: {
         marginTop: 1,
     },
     infoValue: {
         color: OVERLAY_TEXT,
-        fontWeight: "600",
+        fontFamily: Fonts.semiBold,
         flexShrink: 1,
     },
     locationTexts: {
@@ -632,12 +666,26 @@ const styles = StyleSheet.create({
         gap: 1,
     },
     coordsText: {
-        color: "rgba(255,255,255,0.7)",
+        color: "rgba(255,255,255,0.75)",
+    },
+
+    // What is being photographed, white on a dark see-through pill.
+    titlePill: {
+        alignSelf: "center",
+        maxWidth: "100%",
+        backgroundColor: OVERLAY_BG,
+        borderRadius: Radius.pill,
+        paddingHorizontal: 16,
+        paddingVertical: 8,
+    },
+    titleText: {
+        color: OVERLAY_TEXT,
+        fontFamily: Fonts.semiBold,
+        textAlign: "center",
     },
 
     controls: {
         position: "absolute",
-        bottom: 36,
         left: 0,
         right: 0,
         flexDirection: "row",
@@ -646,30 +694,30 @@ const styles = StyleSheet.create({
         gap: 32,
     },
     iconBtn: {
-        width: 44,
-        height: 44,
-        borderRadius: 22,
-        backgroundColor: OVERLAY_BG,
+        width: 52,
+        height: 52,
+        borderRadius: 26,
+        backgroundColor: CONTROL_BG,
         justifyContent: "center",
         alignItems: "center",
     },
-    iconBtnText: {
-        color: OVERLAY_TEXT,
-        fontSize: 22,
+    iconSpacer: {
+        width: 52,
+        height: 52,
     },
     shutterOuter: {
-        width: 72,
-        height: 72,
-        borderRadius: 36,
+        width: 78,
+        height: 78,
+        borderRadius: 39,
         borderWidth: 4,
         borderColor: OVERLAY_TEXT,
         justifyContent: "center",
         alignItems: "center",
     },
     shutterInner: {
-        width: 56,
-        height: 56,
-        borderRadius: 28,
+        width: 62,
+        height: 62,
+        borderRadius: 31,
         backgroundColor: OVERLAY_TEXT,
     },
     shutterDisabled: {

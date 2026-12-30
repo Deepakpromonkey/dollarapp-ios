@@ -1,6 +1,8 @@
 import AppButton from "@/components/AppButton";
 import AppText from "@/components/AppText";
+import StepProgressBar from "@/components/signup/StepProgressBar";
 import StepBackButton from "@/components/StepBackButton";
+import Card from "@/components/ui/Card";
 import { useAppTheme } from "@/hooks/useAppTheme";
 import { authApi } from "@/lib/api";
 import { startVerification, VerificationStatus } from "@didit-protocol/sdk-react-native";
@@ -9,15 +11,11 @@ import { useRouter } from "expo-router";
 import { useState } from "react";
 import {
     ActivityIndicator,
-    Dimensions,
-    Image,
     StyleSheet,
     View,
 } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-aware-scroll-view";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-
-const { height } = Dimensions.get("window");
 
 /*
  * How creating the account went. On a failure, `next` is the way on that can
@@ -175,60 +173,62 @@ export default function Step6Liveness({
     if (uiState === "loading") {
         return (
             <View style={[styles.centered, { backgroundColor: theme.background }]}>
-                <ActivityIndicator size="large" color={theme.primaryButton} />
-                <AppText
-                    variant="label1"
-                    color="secondaryText"
-                    style={styles.loadingText}>
-                    Starting liveness check…
-                </AppText>
+                <Card padding={24} style={styles.loadingCard}>
+                    <ActivityIndicator size="large" color={theme.primaryButton} />
+                    <AppText
+                        variant="label1"
+                        color="secondaryText"
+                        style={styles.loadingText}>
+                        Starting liveness check…
+                    </AppText>
+                </Card>
             </View>
         );
     }
- 
+
     if (uiState === "done") {
         return (
             <View style={[styles.resultContainer, { backgroundColor: theme.background }]}>
-                <MaterialCommunityIcons
-                    name="check-circle-outline"
-                    size={64}
-                    color={theme.secondaryButton}
-                />
-                <AppText
-                    variant="title"
-                    style={{ color: theme.text, textAlign: "center", marginTop: 20 }}>
-                    Liveness verified!
-                </AppText>
-                <AppText
-                    variant="label1"
-                    style={{ color: theme.secondaryText, textAlign: "center", marginTop: 8 }}>
-                    Your identity has been confirmed. Completing registration…
-                </AppText>
-                <ActivityIndicator color={theme.primaryButton} style={styles.finishingSpinner} />
+                <Card padding={24} style={styles.resultCard}>
+                    <View style={[styles.resultIcon, { backgroundColor: theme.successTint }]}>
+                        <MaterialCommunityIcons
+                            name="check-bold"
+                            size={44}
+                            color={theme.successText}
+                        />
+                    </View>
+                    <AppText variant="h2" style={styles.resultTitle}>
+                        Liveness verified!
+                    </AppText>
+                    <AppText variant="body" color="secondaryText" style={styles.resultBody}>
+                        Your identity has been confirmed. Completing registration…
+                    </AppText>
+                    <ActivityIndicator color={theme.primaryButton} style={styles.finishingSpinner} />
+                </Card>
             </View>
         );
     }
- 
+
     if (uiState === "skipped") {
         return (
             <View style={[styles.resultContainer, { backgroundColor: theme.background }]}>
-                <MaterialCommunityIcons
-                    name="clock-outline"
-                    size={64}
-                    color={theme.secondaryText}
-                />
-                <AppText
-                    variant="title"
-                    style={{ color: theme.text, textAlign: "center", marginTop: 20 }}>
-                    Identity check skipped
-                </AppText>
-                <AppText
-                    variant="label1"
-                    style={{ color: theme.secondaryText, textAlign: "center", marginTop: 8, paddingHorizontal: 24 }}>
-                    Completing registration… You can verify your identity anytime
-                    from your profile.
-                </AppText>
-                <ActivityIndicator color={theme.primaryButton} style={styles.finishingSpinner} />
+                <Card padding={24} style={styles.resultCard}>
+                    <View style={[styles.resultIcon, { backgroundColor: theme.accentTint }]}>
+                        <MaterialCommunityIcons
+                            name="clock-outline"
+                            size={44}
+                            color={theme.accentText}
+                        />
+                    </View>
+                    <AppText variant="h2" style={styles.resultTitle}>
+                        Identity check skipped
+                    </AppText>
+                    <AppText variant="body" color="secondaryText" style={styles.resultBody}>
+                        Completing registration… You can verify your identity anytime
+                        from your profile.
+                    </AppText>
+                    <ActivityIndicator color={theme.primaryButton} style={styles.finishingSpinner} />
+                </Card>
             </View>
         );
     }
@@ -236,23 +236,23 @@ export default function Step6Liveness({
     if (uiState === "review") {
         return (
             <View style={[styles.resultContainer, { backgroundColor: theme.background }]}>
-                <MaterialCommunityIcons
-                    name="clock-outline"
-                    size={64}
-                    color={theme.secondaryText}
-                />
-                <AppText
-                    variant="title"
-                    style={{ color: theme.text, textAlign: "center", marginTop: 20 }}>
-                    Under review
-                </AppText>
-                <AppText
-                    variant="label1"
-                    style={{ color: theme.secondaryText, textAlign: "center", marginTop: 8, paddingHorizontal: 24 }}>
-                    Your identity check needs a manual look. We are creating your
-                    account now and will notify you as soon as it clears.
-                </AppText>
-                <ActivityIndicator color={theme.primaryButton} style={styles.finishingSpinner} />
+                <Card padding={24} style={styles.resultCard}>
+                    <View style={[styles.resultIcon, { backgroundColor: theme.warningTint }]}>
+                        <MaterialCommunityIcons
+                            name="clock-outline"
+                            size={44}
+                            color={theme.warningText}
+                        />
+                    </View>
+                    <AppText variant="h2" style={styles.resultTitle}>
+                        Under review
+                    </AppText>
+                    <AppText variant="body" color="secondaryText" style={styles.resultBody}>
+                        Your identity check needs a manual look. We are creating your
+                        account now and will notify you as soon as it clears.
+                    </AppText>
+                    <ActivityIndicator color={theme.primaryButton} style={styles.finishingSpinner} />
+                </Card>
             </View>
         );
     }
@@ -262,50 +262,50 @@ export default function Step6Liveness({
         const retry = failure.next === "login" ? null : sent;
         return (
             <View style={[styles.resultContainer, { backgroundColor: theme.background }]}>
-                <MaterialCommunityIcons
-                    name="alert-circle-outline"
-                    size={64}
-                    color={theme.err}
-                />
-                <AppText
-                    variant="title"
-                    style={{ color: theme.text, textAlign: "center", marginTop: 20 }}>
-                    Couldn&apos;t finish signing up
-                </AppText>
-                <AppText
-                    variant="label1"
-                    style={{ color: theme.secondaryText, textAlign: "center", marginTop: 8, paddingHorizontal: 24 }}>
-                    {failure.message}
-                </AppText>
-                {retry ? (
+                <Card padding={24} style={styles.resultCard}>
+                    <View style={[styles.resultIcon, { backgroundColor: theme.dangerTint }]}>
+                        <MaterialCommunityIcons
+                            name="exclamation-thick"
+                            size={44}
+                            color={theme.dangerText}
+                        />
+                    </View>
+                    <AppText variant="h2" style={styles.resultTitle}>
+                        Couldn&apos;t finish signing up
+                    </AppText>
+                    <AppText variant="body" color="secondaryText" style={styles.resultBody}>
+                        {failure.message}
+                    </AppText>
+                    {retry ? (
+                        <AppButton
+                            title="Try again"
+                            onPress={() => void finish(retry.diditSessionId, retry.shown)}
+                            style={styles.primaryButton}
+                        />
+                    ) : null}
+                    {failure.next === "recheck" ? (
+                        <AppButton
+                            title="Redo face check"
+                            variant="secondary"
+                            onPress={() => setUiState("intro")}
+                            style={styles.skipButton}
+                        />
+                    ) : null}
+                    {failure.next === "skip" ? (
+                        <AppButton
+                            title="Skip face check for now"
+                            variant="secondary"
+                            onPress={handleSkip}
+                            style={styles.skipButton}
+                        />
+                    ) : null}
                     <AppButton
-                        title="Try again"
-                        onPress={() => void finish(retry.diditSessionId, retry.shown)}
-                        style={styles.primaryButton}
+                        title="Back to login"
+                        variant={retry ? "secondary" : "primary"}
+                        onPress={backToLogin}
+                        style={retry ? styles.skipButton : styles.primaryButton}
                     />
-                ) : null}
-                {failure.next === "recheck" ? (
-                    <AppButton
-                        title="Redo face check"
-                        variant="secondary"
-                        onPress={() => setUiState("intro")}
-                        style={styles.skipButton}
-                    />
-                ) : null}
-                {failure.next === "skip" ? (
-                    <AppButton
-                        title="Skip face check for now"
-                        variant="secondary"
-                        onPress={handleSkip}
-                        style={styles.skipButton}
-                    />
-                ) : null}
-                <AppButton
-                    title="Back to login"
-                    variant={retry ? "secondary" : "primary"}
-                    onPress={backToLogin}
-                    style={retry ? styles.skipButton : styles.primaryButton}
-                />
+                </Card>
             </View>
         );
     }
@@ -313,26 +313,26 @@ export default function Step6Liveness({
     if (uiState === "error") {
         return (
             <View style={[styles.resultContainer, { backgroundColor: theme.background }]}>
-                <MaterialCommunityIcons
-                    name="alert-circle-outline"
-                    size={64}
-                    color={theme.err}
-                />
-                <AppText
-                    variant="title"
-                    style={{ color: theme.text, textAlign: "center", marginTop: 20 }}>
-                    Check failed
-                </AppText>
-                <AppText
-                    variant="label1"
-                    style={{ color: theme.secondaryText, textAlign: "center", marginTop: 8, paddingHorizontal: 24 }}>
-                    {errorMessage}
-                </AppText>
-                <AppButton
-                    title="Try again"
-                    onPress={() => setUiState("intro")}
-                    style={styles.primaryButton}
-                />
+                <Card padding={24} style={styles.resultCard}>
+                    <View style={[styles.resultIcon, { backgroundColor: theme.dangerTint }]}>
+                        <MaterialCommunityIcons
+                            name="exclamation-thick"
+                            size={44}
+                            color={theme.dangerText}
+                        />
+                    </View>
+                    <AppText variant="h2" style={styles.resultTitle}>
+                        Check failed
+                    </AppText>
+                    <AppText variant="body" color="secondaryText" style={styles.resultBody}>
+                        {errorMessage}
+                    </AppText>
+                    <AppButton
+                        title="Try again"
+                        onPress={() => setUiState("intro")}
+                        style={styles.primaryButton}
+                    />
+                </Card>
                 {onBack && <StepBackButton onPress={onBack} />}
             </View>
         );
@@ -340,7 +340,9 @@ export default function Step6Liveness({
  
  
     return (
-        <View style={[styles.container, { backgroundColor: theme.card }]}>
+        <View style={[styles.container, { backgroundColor: theme.background }]}>
+            <StepProgressBar currentStep={6} totalSteps={6} />
+
             <KeyboardAwareScrollView
                 enableOnAndroid
                 extraScrollHeight={20}
@@ -349,186 +351,149 @@ export default function Step6Liveness({
                 bounces={false}
                 contentContainerStyle={[
                     styles.scroll,
-                    { backgroundColor: theme.card },
+                    {
+                        backgroundColor: theme.background,
+                        paddingBottom: Math.max(insets.bottom + 24, 40),
+                    },
                 ]}>
-                <View style={styles.greenHeader}>
-                    <View style={styles.imageContainer}>
-                        <Image
-                            source={require("@/assets/images/signup.png")}
-                            style={{ width: "100%" }}
+                <AppText variant="h1" style={styles.title}>
+                    Face liveness check
+                </AppText>
+
+                {/* The face badge large in a white card, with what the check involves. */}
+                <Card padding={24} style={styles.heroCard}>
+                    <View
+                        style={[
+                            styles.iconCircle,
+                            { backgroundColor: theme.accentTint },
+                        ]}>
+                        <MaterialCommunityIcons
+                            name="face-recognition"
+                            size={52}
+                            color={theme.accentText}
                         />
                     </View>
-                </View>
- 
-                <View
-                    style={[
-                        styles.card,
-                        {
-                            backgroundColor: theme.card,
-                            paddingBottom: Math.max(insets.bottom + 40, 40),
-                        },
-                    ]}>
-                    <View
-                        style={[
-                            styles.stepBadge,
-                            { backgroundColor: theme.cardSecondary },
-                        ]}>
-                        <AppText variant="label1" style={{ color: theme.text }}>
-                            Step 6
-                        </AppText>
-                    </View>
- 
-                    <View
-                        style={[
-                            styles.innerCard,
-                            { backgroundColor: theme.cardSecondary },
-                        ]}>
-                        <View style={styles.iconCircle}>
-                            <MaterialCommunityIcons
-                                name="account"
-                                size={40}
-                                color="#3B82F6"
-                            />
-                        </View>
- 
-                        <AppText
-                            variant="title"
-                            style={[styles.innerCardTitle, { color: theme.text }]}>
-                            Face liveness check
-                        </AppText>
- 
-                        <AppText
-                            variant="caption"
-                            style={[
-                                styles.innerCardSubtitle,
-                                { color: theme.secondaryText },
-                            ]}>
-                            Takes about ten seconds. Matched against your CDL photo.
-                        </AppText>
-                    </View>
- 
-                    <AppButton
-                        title="Start liveness check"
-                        onPress={handleStart}
-                        style={styles.primaryButton}
-                    />
+                    <AppText
+                        variant="body"
+                        color="secondaryText"
+                        style={styles.heroText}>
+                        Takes about ten seconds. Matched against your CDL photo.
+                    </AppText>
+                </Card>
 
+                <AppButton
+                    title="Start liveness check"
+                    onPress={handleStart}
+                    style={styles.primaryButton}
+                />
+
+                <AppButton
+                    title="Skip for now"
+                    variant="secondary"
+                    onPress={handleSkip}
+                    style={styles.skipButton}
+                />
+
+                {/*
+                  * Development only. The backend honours this session id in
+                  * `local` alone, so a build that somehow shipped the button
+                  * would get a 422 rather than an unverified account.
+                  */}
+                {/* {__DEV__ && (
                     <AppButton
-                        title="Skip for now"
+                        title="Skip liveness (dev)"
                         variant="secondary"
-                        onPress={handleSkip}
-                        style={styles.skipButton}
+                        onPress={() => void finish(DEV_BYPASS_SESSION_ID, "done")}
+                        style={styles.devButton}
                     />
-
-                    {/*
-                      * Development only. The backend honours this session id in
-                      * `local` alone, so a build that somehow shipped the button
-                      * would get a 422 rather than an unverified account.
-                      */} 
-                    {/* {__DEV__ && (
-                        <AppButton
-                            title="Skip liveness (dev)"
-                            variant="secondary"
-                            onPress={() => void finish(DEV_BYPASS_SESSION_ID, "done")}
-                            style={styles.devButton}
-                        />
-                    )} */}
-                </View>
+                )} */}
             </KeyboardAwareScrollView>
             {onBack && <StepBackButton onPress={onBack} />}
         </View>
     );
 }
- 
+
 const styles = StyleSheet.create({
     container: {
         flex: 1,
     },
     scroll: {
         flexGrow: 1,
+        paddingHorizontal: 20,
+        paddingTop: 20,
+    },
+    title: {
+        marginBottom: 20,
     },
     centered: {
         flex: 1,
         justifyContent: "center",
         alignItems: "center",
-        gap: 16,
+        paddingHorizontal: 20,
+    },
+    loadingCard: {
+        alignItems: "center",
+        minWidth: 240,
     },
     loadingText: {
-        marginTop: 8,
+        marginTop: 16,
     },
     finishingSpinner: {
-        marginTop: 24,
+        marginTop: 28,
     },
-    greenHeader: {
-        paddingBottom: 32,
-    },
-    imageContainer: {
-        height: height * 0.35,
-        justifyContent: "center",
+    heroCard: {
         alignItems: "center",
-    },
-    card: {
-        flex: 1,
-        width: "100%",
-        borderTopLeftRadius: 32,
-        borderTopRightRadius: 32,
-        paddingHorizontal: 28,
-      borderWidth:1,
-        borderBottomWidth:0,
-        borderColor:"#B4B4B4",
-        paddingTop: 32,
-        marginTop: -32,
-    },
-    stepBadge: {
-        alignSelf: "center",
-        paddingVertical: 8,
-        paddingHorizontal: 24,
-        borderRadius: 24,
-        marginBottom: 20,
-    },
-    innerCard: {
-        borderRadius: 20,
-        padding: 24,
-        alignItems: "center",
-        marginBottom: 32,
+        paddingVertical: 32,
     },
     iconCircle: {
-        width: 64,
-        height: 64,
-        borderRadius: 32,
-        backgroundColor: "#EBF4FF",
+        width: 104,
+        height: 104,
+        borderRadius: 52,
         justifyContent: "center",
         alignItems: "center",
-        marginBottom: 16,
     },
-    innerCardTitle: {
-        marginBottom: 8,
-    },
-    innerCardSubtitle: {
+    heroText: {
         textAlign: "center",
+        marginTop: 20,
+        paddingHorizontal: 8,
     },
     primaryButton: {
-        borderRadius: 16,
-        marginBottom: 24,
-        marginTop: 12,
+        marginTop: 24,
         width: "100%",
     },
     skipButton: {
-        borderRadius: 16,
-        marginBottom: 24,
+        marginTop: 12,
         width: "100%",
     },
     devButton: {
-        borderRadius: 16,
-        marginBottom: 24,
+        marginTop: 12,
         width: "100%",
     },
     resultContainer: {
         flex: 1,
-        paddingHorizontal: 24,
+        paddingHorizontal: 20,
+        justifyContent: "center",
+        paddingBottom: 60,
+    },
+    resultCard: {
+        alignItems: "center",
+        paddingTop: 32,
+    },
+    resultIcon: {
+        width: 88,
+        height: 88,
+        borderRadius: 44,
         justifyContent: "center",
         alignItems: "center",
-        paddingBottom: 60,
+        marginBottom: 20,
+    },
+    resultTitle: {
+        textAlign: "center",
+    },
+    resultBody: {
+        textAlign: "center",
+        marginTop: 8,
+        paddingHorizontal: 4,
     },
 });
  

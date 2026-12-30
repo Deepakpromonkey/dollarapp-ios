@@ -1,14 +1,18 @@
 import AppButton from "@/components/AppButton";
 import AppText from "@/components/AppText";
 import OtpInput from "@/components/signup/OtpInput";
+import StepProgressBar from "@/components/signup/StepProgressBar";
+import Card from "@/components/ui/Card";
+import { Fonts } from "@/constants/fonts";
+import { Radius } from "@/constants/theme";
 import { useAppTheme } from "@/hooks/useAppTheme";
 import { authApi } from "@/lib/api";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useEffect, useState } from "react";
-import { Dimensions, Image, Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-aware-scroll-view";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-const { height } = Dimensions.get("window");
 const OTP_LENGTH = 6;
 const RESEND_TIMEOUT = 30;
 
@@ -94,7 +98,9 @@ export default function Step2PhoneOTP({
     )}${phone.slice(-3)}`;
 
     return (
-        <View style={[styles.container, { backgroundColor: theme.card }]}>
+        <View style={[styles.container, { backgroundColor: theme.background }]}>
+            <StepProgressBar currentStep={2} totalSteps={6} />
+
             <KeyboardAwareScrollView
                 enableOnAndroid
                 extraScrollHeight={20}
@@ -103,119 +109,130 @@ export default function Step2PhoneOTP({
                 bounces={false}
                 contentContainerStyle={[
                     styles.scroll,
-                    { backgroundColor: theme.card },
+                    {
+                        backgroundColor: theme.background,
+                        paddingBottom: Math.max(insets.bottom + 24, 40),
+                    },
                 ]}>
-                <View style={styles.greenHeader}>
-                    <View style={styles.imageContainer}>
-                        <Image
-                            source={require("@/assets/images/signup.png")}
-                            style={{ width: "100%" }}
-                        />
-                    </View>
-                </View>
-
-                <View
-                    style={[
-                        styles.card,
-                        {
-                            backgroundColor: theme.card,
-                            paddingBottom: Math.max(insets.bottom + 40, 40),
-                        },
-                    ]}>
-                    <View
-                        style={[
-                            styles.stepBadge,
-                            {
-                                backgroundColor: theme.cardSecondary,
-                            },
-                        ]}>
-                        <AppText
-                            variant="label1"
-                            style={[{ color: theme.text }]}>
-                            Step 2
-                        </AppText>
-                    </View>
-
-                    <AppText
-                        variant="title"
-                        style={[styles.cardTitle, { color: theme.text }]}>
-                        Enter the code
+                <AppText variant="h1" style={styles.title}>
+                    Enter the code
+                </AppText>
+                <AppText
+                    variant="body"
+                    color="secondaryText"
+                    style={styles.subtitle}>
+                    Sent to{" "}
+                    <AppText variant="body" style={styles.strong}>
+                        {maskedPhone}
                     </AppText>
-                    <AppText
-                        variant="label1"
-                        style={[
-                            styles.subtitle,
-                            { color: theme.secondaryText },
-                        ]}>
-                        Sent to{" "}
-                        <AppText variant="label1" style={{ color: theme.text }}>
-                            {maskedPhone}
-                        </AppText>
-                    </AppText>
+                </AppText>
 
-                    <View style={styles.otpWrapper}>
-                        <OtpInput
-                            value={otp}
-                            onChange={(v) => {
-                                setOtp(v);
-                                setHasError(false);
-                                setError(null);
-                            }}
-                            hasError={hasError}
-                            autoFocus
-                        />
-                    </View>
+                {/* The code boxes in a white card, with the resend pill under them. */}
+                <Card padding={20}>
+                    <OtpInput
+                        value={otp}
+                        onChange={(v) => {
+                            setOtp(v);
+                            setHasError(false);
+                            setError(null);
+                        }}
+                        hasError={hasError}
+                        autoFocus
+                    />
 
                     {error ? (
-                        <AppText
-                            variant="caption"
-                            color="err"
-                            style={styles.errorText}>
-                            {error}
-                        </AppText>
+                        <View
+                            style={[
+                                styles.errorBox,
+                                { backgroundColor: theme.dangerTint },
+                            ]}>
+                            <MaterialCommunityIcons
+                                name="alert-circle"
+                                size={18}
+                                color={theme.dangerText}
+                            />
+                            <AppText
+                                variant="caption"
+                                color="dangerText"
+                                style={styles.errorText}>
+                                {error}
+                            </AppText>
+                        </View>
                     ) : null}
 
+                    {/* Resend: a small pill, blue once a new code can be sent. */}
                     <View style={styles.resendRow}>
                         {resendSent ? (
-                            <AppText variant="caption" color="primaryButton">
-                                New code sent!
-                            </AppText>
-                        ) : resendTimer > 0 ? (
-                            <View style={styles.timerRow}>
+                            <View
+                                style={[
+                                    styles.pill,
+                                    { backgroundColor: theme.successTint },
+                                ]}>
+                                <MaterialCommunityIcons
+                                    name="check"
+                                    size={16}
+                                    color={theme.successText}
+                                />
                                 <AppText
                                     variant="caption"
-                                    style={{
-                                        color: theme.secondaryText,
-                                    }}>
+                                    color="successText"
+                                    style={styles.pillText}>
+                                    New code sent!
+                                </AppText>
+                            </View>
+                        ) : resendTimer > 0 ? (
+                            <View
+                                style={[
+                                    styles.pill,
+                                    { backgroundColor: theme.cardSecondary },
+                                ]}>
+                                <AppText
+                                    variant="caption"
+                                    color="secondaryText"
+                                    style={styles.pillText}>
                                     Resend code in{" "}
                                     <AppText
                                         variant="caption"
-                                        style={{
-                                            color: theme.text,
-                                        }}>
+                                        color="text"
+                                        style={styles.pillText}>
                                         {resendTimer}s
                                     </AppText>
                                 </AppText>
                             </View>
                         ) : (
-                            <Pressable onPress={handleResend} hitSlop={10}>
+                            <Pressable
+                                onPress={handleResend}
+                                hitSlop={10}
+                                style={({ pressed }) => [
+                                    styles.pill,
+                                    {
+                                        backgroundColor: theme.accentTint,
+                                        opacity: pressed ? 0.7 : 1,
+                                    },
+                                ]}>
+                                <MaterialCommunityIcons
+                                    name="refresh"
+                                    size={16}
+                                    color={theme.accentText}
+                                />
                                 <AppText
-                                    variant="label"
-                                    style={{ color: theme.primaryButton }}>
+                                    variant="caption"
+                                    color="accentText"
+                                    style={styles.pillText}>
                                     Resend code
                                 </AppText>
                             </Pressable>
                         )}
                     </View>
+                </Card>
 
-                    <AppButton
-                        title="Verify"
-                        onPress={handleVerify}
-                        loading={loading}
-                        disabled={!otpFilled}
-                        style={styles.primaryButton}
-                    />
-                </View>
+                <AppButton
+                    title="Verify"
+                    onPress={handleVerify}
+                    loading={loading}
+                    disabled={!otpFilled}
+                    style={styles.primaryButton}
+                />
             </KeyboardAwareScrollView>
         </View>
     );
@@ -227,66 +244,49 @@ const styles = StyleSheet.create({
     },
     scroll: {
         flexGrow: 1,
+        paddingHorizontal: 20,
+        paddingTop: 20,
     },
-    greenHeader: {
-        paddingBottom: 32,
-    },
-    imageContainer: {
-        height: height * 0.35,
-        justifyContent: "center",
-        alignItems: "center",
-    },
-
-    card: {
-        flex: 1,
-        width: "100%",
-        borderTopLeftRadius: 32,
-        borderTopRightRadius: 32,
-        paddingHorizontal: 28,
-           borderWidth:1,
-        borderBottomWidth:0,
-        borderColor:"#B4B4B4",
-        paddingTop: 32,
-        marginTop: -32,
-    },
-    stepBadge: {
-        alignSelf: "center",
-        paddingVertical: 8,
-        paddingHorizontal: 24,
-        borderRadius: 24,
-        marginBottom: 20,
-    },
-
-    cardTitle: {
-        textAlign: "center",
-        marginBottom: 8,
+    title: {
+        marginBottom: 6,
     },
     subtitle: {
-        textAlign: "center",
-        marginBottom: 36,
-
-        paddingHorizontal: 10,
+        marginBottom: 20,
     },
-    otpWrapper: {
-        marginBottom: 24,
+    strong: {
+        fontFamily: Fonts.semiBold,
+    },
+    errorBox: {
+        flexDirection: "row",
+        alignItems: "flex-start",
+        gap: 10,
+        borderRadius: Radius.sm,
+        paddingVertical: 12,
+        paddingHorizontal: 14,
+        marginTop: 16,
     },
     errorText: {
-        textAlign: "center",
-        marginBottom: 12,
-        color: "#ec3131ff",
+        flex: 1,
     },
     resendRow: {
-        height: 24,
-        justifyContent: "center",
-        alignItems: "center",
-        marginBottom: 32,
-    },
-    timerRow: {
         flexDirection: "row",
         alignItems: "center",
+        minHeight: 36,
+        marginTop: 16,
+    },
+    pill: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 6,
+        height: 36,
+        paddingHorizontal: 14,
+        borderRadius: Radius.pill,
+    },
+    pillText: {
+        fontFamily: Fonts.semiBold,
     },
     primaryButton: {
-        borderRadius: 16,
+        marginTop: 20,
         marginBottom: 24,
     },
 });

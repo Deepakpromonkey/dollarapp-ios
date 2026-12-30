@@ -175,8 +175,8 @@ export default function HoursOfService({
                     label="BREAK REQUIRED IN"
                     value={breakRequiredIn}
                     percent={breakPercent}
-                    barColor="#E53935"
-                    valueColor="#E53935"
+                    barColor="#D7261E"
+                    valueColor="#D7261E"
                 />
                 <View style={[styles.divider, { backgroundColor: theme.card }]} />
                 <BarRow

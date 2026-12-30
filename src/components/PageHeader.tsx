@@ -17,13 +17,13 @@ export default function PageHeader({ title, subtitle, right }: PageHeaderProps) 
         <View style={styles.container}>
             <View style={styles.row}>
                 <View style={styles.textBlock}>
-                    <AppText variant="label1" style={{ color: theme.text }}>
+                    <AppText variant="display" style={{ color: theme.text }}>
                         {title}
                     </AppText>
                     {subtitle ? (
                         <AppText
-                            variant="caption"
-                            style={{ color: theme.secondaryText, marginTop: 2 }}>
+                            variant="body"
+                            style={{ color: theme.secondaryText, marginTop: 4 }}>
                             {subtitle}
                         </AppText>
                     ) : null}
@@ -36,9 +36,8 @@ export default function PageHeader({ title, subtitle, right }: PageHeaderProps) 
 
 const styles = StyleSheet.create({
     container: {
-        paddingVertical:20,
-        // paddingHorizontal: 20,
-        paddingBottom: 16,
+        paddingTop: 12,
+        paddingBottom: 20,
     },
     row: {
         flexDirection: "row",

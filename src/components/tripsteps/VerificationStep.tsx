@@ -1,5 +1,8 @@
 import AppButton from '@/components/AppButton';
 import AppText from '@/components/AppText';
+import Card from '@/components/ui/Card';
+import Chip from '@/components/ui/Chip';
+import IconBadge from '@/components/ui/IconBadge';
 import { useAppTheme } from '@/hooks/useAppTheme';
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
@@ -18,51 +21,61 @@ export default function VerificationStep({ onComplete }: VerificationStepProps) 
   };
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.card }]}>
+    <Card style={styles.card}>
       <View style={styles.header}>
-        <AppText variant="label" style={styles.title}> Verification Required</AppText>
-        <AppText variant="caption" color="secondaryText">
-          VIN number · 6 trailer photos · 4 truck photos
-        </AppText>
+        <IconBadge icon="shield-check-outline" tone="amber" />
+        <View style={styles.headerText}>
+          <AppText variant="h3" style={{ color: theme.text }}>Verification required</AppText>
+          {/* What it asks for, one chip each. */}
+          <View style={styles.chips}>
+            <Chip label="VIN number" icon="barcode-scan" />
+            <Chip label="6 trailer photos" icon="truck-trailer" />
+            <Chip label="4 truck photos" icon="truck-outline" />
+          </View>
+        </View>
       </View>
 
-      <View style={styles.row}>
-        <AppButton
-          title="Start Verification "
-          onPress={handleOpenForm}
-          style={styles.button}
-        />
-        <AppButton
-          title="Mark Done"
-          onPress={onComplete}
-          variant="secondary"
-          style={styles.smallButton}
-        />
-      </View>
-    </View>
+      <AppButton
+        title="Start verification"
+        icon="camera-outline"
+        onPress={handleOpenForm}
+        style={styles.button}
+      />
+      <AppButton
+        title="Mark done"
+        onPress={onComplete}
+        variant="secondary"
+        style={styles.secondButton}
+      />
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    padding: 16,
-    borderRadius: 12,
-    gap: 12,
+  // Same white card as the stop cards on My Trip.
+  card: {
+    marginHorizontal: 16,
+    marginTop: 12,
   },
   header: {
-    gap: 4,
-  },
-  title: {
-    fontWeight: '600',
-  },
-  row: {
     flexDirection: 'row',
-    gap: 10,
+    alignItems: 'flex-start',
+    gap: 12,
+  },
+  headerText: {
+    flex: 1,
+    minWidth: 0,
+    gap: 8,
+  },
+  chips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
   },
   button: {
-    flex: 1,
+    marginTop: 16,
   },
-  smallButton: {
-    paddingHorizontal: 12,
+  secondButton: {
+    marginTop: 10,
   },
 });

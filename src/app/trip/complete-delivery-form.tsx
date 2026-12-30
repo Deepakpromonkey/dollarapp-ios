@@ -1,11 +1,18 @@
+import { Fonts } from "@/constants/fonts";
+import { Palette, Radius } from "@/constants/theme";
 import AppButton from "@/components/AppButton";
 import AppInput from "@/components/AppInput";
 import AppText from "@/components/AppText";
 import LiveCamera, { CaptureResult } from "@/components/LiveCamera";
 import NavHeader from "@/components/NavHeader";
+import Card from "@/components/ui/Card";
+import Chip from "@/components/ui/Chip";
+import IconBadge from "@/components/ui/IconBadge";
+import RouteStops from "@/components/ui/RouteStops";
+import StickyFooter from "@/components/ui/StickyFooter";
 import { useAppTheme } from "@/hooks/useAppTheme";
 import { api } from "@/lib/api";
-import { MaterialIcons } from "@expo/vector-icons";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { manipulateAsync, SaveFormat } from "expo-image-manipulator";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
@@ -96,6 +103,7 @@ export default function CompleteDeliveryFormScreen() {
 
     return (
         <SafeAreaView
+            edges={["top"]}
             style={[styles.screen, { backgroundColor: theme.background }]}>
             <NavHeader title="Complete Delivery" />
 
@@ -106,217 +114,232 @@ export default function CompleteDeliveryFormScreen() {
                 showsVerticalScrollIndicator={false}
                 contentContainerStyle={styles.content}>
 
-                {/* Bill of Lading summary card */}
-                <View style={[styles.card, { backgroundColor: theme.card }]}>
+                {/* Bill of Lading summary: the number, the route, then the load's details */}
+                <Card>
                     <View style={styles.bolHeaderRow}>
-                        <View>
-                            <AppText variant="tiny" color="text">
-                                BILL OF LADING
+                        <IconBadge icon="file-document-outline" tone="brand" />
+                        <View style={styles.bolTitle}>
+                            <AppText variant="tiny" style={{ color: theme.secondaryText }}>
+                                Bill of lading
                             </AppText>
-                            <AppText variant="label" color="text">
+                            <AppText variant="h2" style={{ color: theme.text }}>
                                 BOLDT-48213
                             </AppText>
                         </View>
-                        <View style={styles.verifiedBadge}>
-                            <MaterialIcons name="check-circle" size={14} color="#16A34A" />
-                            <AppText variant="tiny" style={styles.verifiedText}>
-                                VERIFIED
-                            </AppText>
-                        </View>
+                        <Chip label="Verified" tone="green" icon="check-circle" />
                     </View>
 
-                    <View style={styles.bolRow}>
-                        <View style={styles.bolLeftAccent}>
-                            <AppText variant="tiny" style={{ color: theme.secondaryText }}>
-                                SHIPPER
-                            </AppText>
-                            <AppText variant="caption" style={{ color: theme.text }}>
-                                Lone Star Distribution
-                            </AppText>
-                        </View>
-                    </View>
-                    <View style={styles.bolRow}>
-                        <View style={styles.bolLeftAccent}>
-                            <AppText variant="tiny" style={{ color: theme.secondaryText }}>
-                                RECEIVER
-                            </AppText>
-                            <AppText variant="caption" style={{ color: theme.text }}>
-                                Midwest Cold Storage
-                            </AppText>
-                        </View>
-                    </View>
+                    <View style={[styles.divider, { backgroundColor: theme.border }]} />
 
-                    <View style={styles.twoColMeta}>
-                        <View style={{ flex: 1 }}>
-                            <AppText variant="tiny" style={{ color: theme.secondaryText }}>
-                                COMMODITY
-                            </AppText>
-                            <AppText variant="caption" style={{ color: theme.text }}>
-                                Palletized dry goods
-                            </AppText>
-                        </View>
-                        <View style={{ flex: 1 }}>
-                            <AppText variant="tiny" style={{ color: theme.secondaryText }}>
-                                SEAL NUMBER
-                            </AppText>
-                            <AppText variant="caption" style={{ color: "#2563EB" }}>
-                                DT-SEAL-009132
-                            </AppText>
-                        </View>
-                    </View>
+                    {/* Shipper to receiver, drawn as a route: green dot, dotted line, red pin. */}
+                    <RouteStops
+                        dense
+                        titleLines={2}
+                        points={[
+                            { kind: "pickup", label: "Shipper", title: "Lone Star Distribution" },
+                            { kind: "drop", label: "Receiver", title: "Midwest Cold Storage" },
+                        ]}
+                    />
 
-                    <View style={[styles.pieceWeightRow, { borderTopColor: theme.cardSecondary }]}>
-                        <View style={styles.pieceWeightItem}>
-                            <AppText variant="tiny" style={{ color: theme.secondaryText }}>
-                                PIECES
-                            </AppText>
-                            <AppText variant="label1" style={{ color: theme.text }}>
-                                24
-                            </AppText>
+                    {/* The load's details, two by two in a soft panel. */}
+                    <View style={[styles.statPanel, { backgroundColor: theme.cardSecondary }]}>
+                        <View style={styles.statRow}>
+                            <View style={styles.stat}>
+                                <AppText variant="tiny" style={{ color: theme.secondaryText }}>
+                                    Commodity
+                                </AppText>
+                                <AppText variant="label" style={{ ...styles.statValue, color: theme.text }}>
+                                    Palletized dry goods
+                                </AppText>
+                            </View>
+                            <View style={styles.stat}>
+                                <AppText variant="tiny" style={{ color: theme.secondaryText }}>
+                                    Seal number
+                                </AppText>
+                                <AppText variant="label" style={{ ...styles.statValue, color: theme.text }}>
+                                    DT-SEAL-009132
+                                </AppText>
+                            </View>
                         </View>
-                        <View style={[styles.pieceWeightDivider, { backgroundColor: theme.cardSecondary }]} />
-                        <View style={styles.pieceWeightItem}>
-                            <AppText variant="tiny" style={{ color: theme.secondaryText }}>
-                                WEIGHT
-                            </AppText>
-                            <AppText variant="label1" style={{ color: theme.text }}>
-                                18,400 lbs
-                            </AppText>
+
+                        <View style={[styles.statDivider, { backgroundColor: theme.border }]} />
+
+                        <View style={styles.statRow}>
+                            <View style={styles.stat}>
+                                <AppText variant="tiny" style={{ color: theme.secondaryText }}>
+                                    Pieces
+                                </AppText>
+                                <AppText variant="label" style={{ ...styles.statValue, color: theme.text }}>
+                                    24
+                                </AppText>
+                            </View>
+                            <View style={styles.stat}>
+                                <AppText variant="tiny" style={{ color: theme.secondaryText }}>
+                                    Weight
+                                </AppText>
+                                <AppText variant="label" style={{ ...styles.statValue, color: theme.text }}>
+                                    18,400 lbs
+                                </AppText>
+                            </View>
                         </View>
                     </View>
-                </View>
+                </Card>
 
                 {/* Delivery Condition */}
-                <View style={styles.sectionHeaderRow}>
-                    <AppText variant="label" style={{ color: theme.text }}>
-                        Delivery condition
-                    </AppText>
-                    <Pressable hitSlop={8}>
-                        <MaterialIcons name="help-outline" size={20} color={theme.secondaryText} />
-                    </Pressable>
-                </View>
-
-                <View style={styles.conditionRow}>
-                    <Pressable
-                        onPress={() => setCondition("Clean")}
-                        style={[
-                            styles.conditionBtn,
-                            condition === "Clean"
-                                ? styles.conditionBtnCleanActive
-                                : [styles.conditionBtnInactive, { backgroundColor: theme.card, borderColor: theme.cardSecondary }],
-                        ]}>
-                        <MaterialIcons
-                            name="check-circle"
-                            size={18}
-                            color={condition === "Clean" ? "#16A34A" : theme.secondaryText}
-                        />
-                        <AppText
-                            variant="caption"
-                            style={[styles.conditionBtnText, { color: condition === "Clean" ? "#16A34A" : theme.secondaryText }]}>
-                            CLEAN
+                <Card>
+                    <View style={styles.sectionHeaderRow}>
+                        <AppText variant="h3" style={{ color: theme.text }}>
+                            Delivery condition
                         </AppText>
-                    </Pressable>
+                        <Pressable hitSlop={8}>
+                            <MaterialCommunityIcons name="help-circle-outline" size={22} color={theme.secondaryText} />
+                        </Pressable>
+                    </View>
 
-                    <Pressable
-                        onPress={() => setCondition("Claused")}
-                        style={[
-                            styles.conditionBtn,
-                            condition === "Claused"
-                                ? styles.conditionBtnClausedActive
-                                : [styles.conditionBtnInactive, { backgroundColor: theme.card, borderColor: theme.cardSecondary }],
-                        ]}>
-                        <MaterialIcons
-                            name="error-outline"
-                            size={18}
-                            color={condition === "Claused" ? "#DC2626" : theme.secondaryText}
-                        />
-                        <AppText
-                            variant="caption"
-                            style={[styles.conditionBtnText, { color: condition === "Claused" ? "#DC2626" : theme.secondaryText }]}>
-                            CLAUSED
-                        </AppText>
-                    </Pressable>
-                </View>
+                    {/* Two choices, neither picked to start with; the chosen one turns blue. */}
+                    <View style={styles.conditionRow}>
+                        <Pressable
+                            onPress={() => setCondition("Clean")}
+                            style={({ pressed }) => [
+                                styles.conditionBtn,
+                                {
+                                    backgroundColor:
+                                        condition === "Clean" ? theme.primaryButton : theme.card,
+                                    borderColor:
+                                        condition === "Clean" ? theme.primaryButton : theme.border,
+                                    opacity: pressed ? 0.85 : 1,
+                                },
+                            ]}>
+                            <MaterialCommunityIcons
+                                name="check-circle-outline"
+                                size={20}
+                                color={condition === "Clean" ? theme.onPrimary : theme.secondaryText}
+                            />
+                            <AppText
+                                variant="label"
+                                style={{ ...styles.conditionBtnText, color: condition === "Clean" ? theme.onPrimary : theme.text }}>
+                                Clean
+                            </AppText>
+                        </Pressable>
+
+                        <Pressable
+                            onPress={() => setCondition("Claused")}
+                            style={({ pressed }) => [
+                                styles.conditionBtn,
+                                {
+                                    backgroundColor:
+                                        condition === "Claused" ? theme.primaryButton : theme.card,
+                                    borderColor:
+                                        condition === "Claused" ? theme.primaryButton : theme.border,
+                                    opacity: pressed ? 0.85 : 1,
+                                },
+                            ]}>
+                            <MaterialCommunityIcons
+                                name="alert-circle-outline"
+                                size={20}
+                                color={condition === "Claused" ? theme.onPrimary : theme.secondaryText}
+                            />
+                            <AppText
+                                variant="label"
+                                style={{ ...styles.conditionBtnText, color: condition === "Claused" ? theme.onPrimary : theme.text }}>
+                                Claused
+                            </AppText>
+                        </Pressable>
+                    </View>
+                </Card>
 
                 {/* Proof of Delivery */}
-                <View style={styles.sectionHeaderRow}>
-                    <AppText variant="label" style={{ color: theme.text }}>
-                        Proof of delivery
-                    </AppText>
-                    <View style={styles.requiredBadge}>
-                        <AppText variant="tiny" style={styles.requiredText}>
-                            REQUIRED
+                <Card>
+                    <View style={styles.sectionHeaderRow}>
+                        <AppText variant="h3" style={{ color: theme.text }}>
+                            Proof of delivery
                         </AppText>
+                        <Chip label="Required" tone="brand" />
                     </View>
-                </View>
 
-                <TouchableOpacity
-                    onPress={() => setCameraVisible(true)}
-                    activeOpacity={0.8}
-                    style={[
-                        styles.podBox,
-                        {
-                            backgroundColor: theme.card,
-                            borderColor: podCaptured ? "#16A34A" : theme.cardSecondary,
-                        },
-                    ]}>
-                    {podCaptured && podPhoto ? (
-                        <>
-                            <Image
-                                source={{ uri: podPhoto.uri }}
-                                style={styles.podThumbnail}
-                                resizeMode="cover"
-                            />
-                            <View style={styles.podCapturedOverlay}>
-                                <MaterialIcons name="check-circle" size={20} color="#16A34A" />
-                                <AppText variant="caption" style={{ color: "#16A34A", fontWeight: "700" }}>
-                                    POD Captured · Tap to retake
+                    {/* A dashed tile until the photo is taken, then the photo itself. */}
+                    <TouchableOpacity
+                        onPress={() => setCameraVisible(true)}
+                        activeOpacity={0.8}
+                        style={
+                            podCaptured
+                                ? styles.podTaken
+                                : [
+                                      styles.podTile,
+                                      {
+                                          borderColor: theme.border,
+                                          backgroundColor: theme.cardSecondary,
+                                      },
+                                  ]
+                        }>
+                        {podCaptured && podPhoto ? (
+                            <>
+                                <Image
+                                    source={{ uri: podPhoto.uri }}
+                                    style={[styles.podThumbnail, { backgroundColor: theme.cardSecondary }]}
+                                    resizeMode="cover"
+                                />
+                                <View style={styles.podMetaRow}>
+                                    <View style={styles.podMeta}>
+                                        <View style={styles.podCapturedRow}>
+                                            <MaterialCommunityIcons name="check-circle" size={18} color={theme.successText} />
+                                            <AppText variant="label" style={{ color: theme.successText }}>
+                                                POD captured
+                                            </AppText>
+                                        </View>
+                                        {podPhoto.coordinates ? (
+                                            <View style={styles.coordsRow}>
+                                                <MaterialCommunityIcons name="map-marker-outline" size={14} color={theme.secondaryText} />
+                                                <AppText variant="caption" style={{ color: theme.secondaryText }}>
+                                                    {podPhoto.coordinates}
+                                                </AppText>
+                                            </View>
+                                        ) : null}
+                                    </View>
+                                    <AppText variant="label" style={{ color: theme.accentText }}>
+                                        Tap to retake
+                                    </AppText>
+                                </View>
+                            </>
+                        ) : (
+                            <>
+                                <IconBadge icon="camera-outline" tone="brand" size="lg" />
+                                <AppText variant="title" style={{ ...styles.podTitle, color: theme.accentText }}>
+                                    Tap to capture POD
                                 </AppText>
-                            </View>
-                            {podPhoto.coordinates ? (
-                                <AppText variant="tiny" style={{ color: theme.secondaryText, marginTop: 4 }}>
-                                    📍 {podPhoto.coordinates}
+                                <AppText variant="caption" style={{ color: theme.secondaryText }}>
+                                    Auto GPS + timestamp
                                 </AppText>
-                            ) : null}
-                        </>
-                    ) : (
-                        <>
-                            <View style={[styles.podIconWrap, { backgroundColor: "#EFF6FF" }]}>
-                                <MaterialIcons name="photo-camera" size={32} color="#2563EB" />
-                            </View>
-                            <AppText variant="body" style={[styles.podTitle, { color: theme.text }]}>
-                                Tap to capture POD
-                            </AppText>
-                            <AppText variant="caption" style={{ color: theme.secondaryText }}>
-                                AUTO GPS + TIMESTAMP
-                            </AppText>
-                        </>
-                    )}
-                </TouchableOpacity>
+                            </>
+                        )}
+                    </TouchableOpacity>
+                </Card>
 
                 {/* Receiver Details */}
-                <AppText variant="label" style={{ color: theme.text, paddingHorizontal: 4 }}>
-                    Receiver details
-                </AppText>
-
-                <View style={[styles.card, { backgroundColor: theme.card }]}>
+                <Card>
+                    <AppText variant="h3" style={{ color: theme.text, marginBottom: 12 }}>
+                        Receiver details
+                    </AppText>
                     <AppInput
-                        label="RECEIVER'S PRINTED NAME"
+                        label="Receiver's printed name"
                         value={receiverName}
                         onChangeText={setReceiverName}
                         placeholder="Legal full name"
                         autoCapitalize="words"
                     />
-                </View>
+                </Card>
+            </KeyboardAwareScrollView>
 
+            {/* The main action, kept at the bottom of the screen. */}
+            <StickyFooter>
                 <AppButton
-                    title="Complete Delivery"
+                    title="Complete delivery"
+                    icon="check-circle-outline"
                     onPress={handleSubmit}
                     loading={submitting}
                     disabled={!canSubmit || submitting}
-                    style={styles.submitBtn}
                 />
-            </KeyboardAwareScrollView>
+            </StickyFooter>
 
             {/* Live Camera Modal for POD */}
             <Modal
@@ -325,17 +348,14 @@ export default function CompleteDeliveryFormScreen() {
                 presentationStyle="fullScreen"
                 onRequestClose={() => setCameraVisible(false)}>
                 <View style={styles.cameraModal}>
-                    <SafeAreaView style={styles.cameraHeader}>
-                        <AppText variant="label" style={styles.cameraTitle}>
-                            Proof of Delivery
-                        </AppText>
-                    </SafeAreaView>
                     <LiveCamera
                         accessLevel="full"
                         onCapture={handleCapture}
                         onClose={() => setCameraVisible(false)}
                         showFlip
                         showCapture
+                        // Drawn by the camera under its close button: it used to sit on top of it.
+                        title="Proof of delivery"
                         style={styles.camera}
                     />
                 </View>
@@ -346,54 +366,35 @@ export default function CompleteDeliveryFormScreen() {
 
 const styles = StyleSheet.create({
     screen: { flex: 1 },
-    content: { padding: 16, gap: 12, paddingBottom: 48 },
-    card: { borderRadius: 16, padding: 16, gap: 12 },
-    bolHeaderRow: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between" },
-    bolLabel: { letterSpacing: 0.8, fontWeight: "600", marginBottom: 2 },
-    bolNumber: { fontSize: 22, fontWeight: "800" },
-    verifiedBadge: {
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 4,
-        backgroundColor: "#DCFCE7",
-        paddingHorizontal: 10,
-        paddingVertical: 5,
-        borderRadius: 20,
+    content: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 32, gap: 12 },
+    bolHeaderRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+    bolTitle: { flex: 1, minWidth: 0 },
+    divider: {
+        height: StyleSheet.hairlineWidth,
+        marginVertical: 14,
     },
-    verifiedText: { color: "#16A34A", fontWeight: "700" },
-    divider: { height: 1, borderRadius: 1 },
-    bolRow: { gap: 4 },
-    bolLeftAccent: {
-        borderLeftWidth: 3,
-        borderLeftColor: "#D1D5DB",
-        paddingLeft: 10,
-        paddingVertical: 4,
-        borderRadius: 4,
-        gap: 2,
+    // Commodity, seal, pieces, weight: a soft panel inside the card.
+    statPanel: {
+        marginTop: 16,
+        borderRadius: Radius.md,
+        paddingHorizontal: 14,
+        paddingVertical: 12,
     },
-    bolSubLabel: { letterSpacing: 0.6, fontWeight: "600" },
-    bolValue: { fontWeight: "500" },
-    twoColMeta: { flexDirection: "row", gap: 12, marginTop: 4 },
-    pieceWeightRow: { flexDirection: "row", borderTopWidth: 1, paddingTop: 12, marginTop: 4 },
-    pieceWeightItem: { flex: 1, alignItems: "center", gap: 4 },
-    pieceWeightDivider: { width: 1 },
-    pieceWeightValue: { fontSize: 18, fontWeight: "700" },
+    statRow: { flexDirection: "row", gap: 12 },
+    stat: { flex: 1, minWidth: 0 },
+    statValue: { marginTop: 2 },
+    statDivider: {
+        height: StyleSheet.hairlineWidth,
+        marginVertical: 10,
+    },
     sectionHeaderRow: {
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "space-between",
-        paddingHorizontal: 4,
-        marginTop: 4,
+        marginBottom: 12,
     },
-    sectionTitle: { fontSize: 18, fontWeight: "700" },
-    requiredBadge: {
-        backgroundColor: "#2563EB",
-        paddingHorizontal: 10,
-        paddingVertical: 5,
-        borderRadius: 6,
-    },
-    requiredText: { color: "#FFFFFF", fontWeight: "700", letterSpacing: 0.5 },
     conditionRow: { flexDirection: "row", gap: 12 },
+    // White tiles with an edge, the chosen one blue.
     conditionBtn: {
         flex: 1,
         flexDirection: "row",
@@ -401,52 +402,29 @@ const styles = StyleSheet.create({
         justifyContent: "center",
         gap: 8,
         height: 52,
-        borderRadius: 14,
+        borderRadius: Radius.sm,
         borderWidth: 1.5,
     },
-    conditionBtnInactive: { borderWidth: 1.5 },
-    conditionBtnCleanActive: { backgroundColor: "#F0FDF4", borderColor: "#16A34A", borderWidth: 1.5 },
-    conditionBtnClausedActive: { backgroundColor: "#FEF2F2", borderColor: "#DC2626", borderWidth: 1.5 },
-    conditionBtnText: { fontWeight: "700", fontSize: 13, letterSpacing: 0.5 },
-    podBox: {
-        borderRadius: 16,
-        borderWidth: 2,
+    conditionBtnText: { fontFamily: Fonts.bold },
+    // The photo slot before the photo: a dashed tile.
+    podTile: {
+        borderRadius: Radius.md,
+        borderWidth: 1.5,
         borderStyle: "dashed",
-        paddingVertical: 36,
         alignItems: "center",
-        gap: 8,
-    },
-    podIconWrap: {
-        width: 64,
-        height: 64,
-        borderRadius: 32,
         justifyContent: "center",
-        alignItems: "center",
-        marginBottom: 4,
-    },
-    podTitle: { fontWeight: "700", fontSize: 16 },
-    submitBtn: { borderRadius: 16, height: 56, marginTop: 4 },
-    cameraModal: { flex: 1, backgroundColor: "#000" },
-    cameraHeader: {
-        position: "absolute",
-        top: 0,
-        left: 0,
-        right: 0,
-        zIndex: 10,
-        paddingTop: 8,
+        gap: 6,
+        paddingVertical: 28,
         paddingHorizontal: 16,
     },
-    cameraTitle: {
-        color: "#FFFFFF",
-        backgroundColor: "rgba(0,0,0,0.5)",
-        alignSelf: "center",
-        paddingHorizontal: 14,
-        paddingVertical: 6,
-        borderRadius: 20,
-        fontWeight: "700",
-        overflow: "hidden",
-    },
+    podTitle: { fontFamily: Fonts.bold, marginTop: 6 },
+    // After: the photo, then what was stamped on it.
+    podTaken: { gap: 10 },
+    podThumbnail: { width: "100%", height: 180, borderRadius: Radius.md },
+    podMetaRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+    podMeta: { flex: 1, minWidth: 0, gap: 2 },
+    podCapturedRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+    coordsRow: { flexDirection: "row", alignItems: "center", gap: 4 },
+    cameraModal: { flex: 1, backgroundColor: Palette.black },
     camera: { flex: 1 },
-    podThumbnail: { width: "100%", height: 180, borderRadius: 12 },
-    podCapturedOverlay: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 8 },
 });

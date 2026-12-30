@@ -1,9 +1,10 @@
 import AppText from "@/components/AppText";
+import { Fonts } from "@/constants/fonts";
+import { Palette, Radius } from "@/constants/theme";
 import { LiveCamera, type CaptureResult } from "@/components/LiveCamera";
 import { shrinkPhoto } from "@/utils/photos";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Modal, StyleSheet, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 
 /*
 | Photos are taken with our own camera, inside the app.
@@ -76,23 +77,20 @@ export default function PhotoCaptureModal({ visible, title, onCaptured, onClose 
             onClose={onClose}
             showFlip
             showCapture
+            // Drawn by the camera under its close button, so the two never overlap.
+            title={title}
             style={styles.camera}
           />
         )}
 
-        {/* Lets touches through, so it never sits on top of the camera's close button. */}
-        <SafeAreaView edges={["top"]} pointerEvents="none" style={styles.header}>
-          <AppText variant="label" style={styles.title}>
-            {title}
-          </AppText>
-        </SafeAreaView>
-
         {saving && (
           <View style={styles.saving}>
-            <ActivityIndicator color="#FFFFFF" />
-            <AppText variant="label1" style={styles.savingText}>
-              Saving photo…
-            </AppText>
+            <View style={styles.savingCard}>
+              <ActivityIndicator color={Palette.white} />
+              <AppText variant="label1" style={styles.savingText}>
+                Saving photo…
+              </AppText>
+            </View>
           </View>
         )}
       </View>
@@ -100,35 +98,25 @@ export default function PhotoCaptureModal({ visible, title, onCaptured, onClose 
   );
 }
 
+/* Drawn over the live camera, so the same in light and dark mode. */
 const styles = StyleSheet.create({
-  modal: { flex: 1, backgroundColor: "#000" },
-  header: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    zIndex: 10,
-    paddingTop: 72,
-    paddingHorizontal: 16,
-  },
-  title: {
-    color: "#FFFFFF",
-    backgroundColor: "rgba(0,0,0,0.5)",
-    alignSelf: "center",
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: 20,
-    fontWeight: "700",
-    overflow: "hidden",
-  },
+  modal: { flex: 1, backgroundColor: Palette.black },
   camera: { flex: 1 },
   saving: {
     ...StyleSheet.absoluteFill,
     zIndex: 20,
     alignItems: "center",
     justifyContent: "center",
-    gap: 10,
-    backgroundColor: "rgba(0,0,0,0.55)",
+    backgroundColor: "rgba(0,0,0,0.6)",
   },
-  savingText: { color: "#FFFFFF", fontWeight: "600" },
+  // White on a dark rounded card in the middle of the viewfinder.
+  savingCard: {
+    alignItems: "center",
+    gap: 12,
+    paddingHorizontal: 28,
+    paddingVertical: 22,
+    borderRadius: Radius.xl,
+    backgroundColor: "rgba(0,0,0,0.7)",
+  },
+  savingText: { color: Palette.white, fontFamily: Fonts.semiBold },
 });

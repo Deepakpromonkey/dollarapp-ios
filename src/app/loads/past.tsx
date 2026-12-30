@@ -2,9 +2,11 @@ import AppText from "@/components/AppText";
 import NavHeader from "@/components/NavHeader";
 import RetryNotice from "@/components/loads/RetryNotice";
 import ShipmentCard from "@/components/loads/ShipmentCard";
+import Card from "@/components/ui/Card";
 import { useAppTheme } from "@/hooks/useAppTheme";
 import { useRefreshOnFocusAndForeground } from "@/hooks/useRefreshOnFocusAndForeground";
 import { useShipments } from "@/hooks/useShipments";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useCallback, useState } from "react";
 import {
@@ -14,10 +16,11 @@ import {
     StyleSheet,
     View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 export default function AllPastScreen() {
     const theme = useAppTheme();
+    const insets = useSafeAreaInsets();
     const { past, loading, error, refresh } = useShipments();
     const [pulling, setPulling] = useState(false);
 
@@ -34,8 +37,9 @@ export default function AllPastScreen() {
 
     return (
         <SafeAreaView
+            edges={["top"]}
             style={[styles.screen, { backgroundColor: theme.background }]}>
-            <NavHeader title="Past Loads" />
+            <NavHeader title="Past loads" />
 
             {loading && past.length === 0 ? (
                 <View style={styles.center}>
@@ -44,7 +48,10 @@ export default function AllPastScreen() {
             ) : (
                 // Kept on errors too, so pulling down is always a way to try again.
                 <ScrollView
-                    contentContainerStyle={styles.list}
+                    contentContainerStyle={[
+                        styles.list,
+                        { paddingBottom: insets.bottom + 32 },
+                    ]}
                     showsVerticalScrollIndicator={false}
                     refreshControl={
                         <RefreshControl
@@ -63,14 +70,22 @@ export default function AllPastScreen() {
                             message={error}
                             onRetry={onPull}
                             busy={pulling}
-                            style={styles.notice}
                         />
                     ) : past.length === 0 ? (
-                        <AppText
-                            variant="caption"
-                            style={[styles.empty, { color: theme.secondaryText }]}>
-                            No past loads
-                        </AppText>
+                        <Card style={styles.empty}>
+                            <View style={[styles.emptyArt, { backgroundColor: theme.accentTint }]}>
+                                <MaterialCommunityIcons
+                                    name="history"
+                                    size={32}
+                                    color={theme.accentText}
+                                />
+                            </View>
+                            <AppText
+                                variant="h3"
+                                style={{ color: theme.text, textAlign: "center" }}>
+                                No past loads
+                            </AppText>
+                        </Card>
                     ) : null}
 
                     {past.map((s) => (
@@ -91,19 +106,26 @@ const styles = StyleSheet.create({
         flex: 1,
     },
     list: {
-        padding: 20,
-        paddingBottom: 40,
+        paddingHorizontal: 16,
+        paddingTop: 4,
+        gap: 12,
     },
     center: {
         flex: 1,
         justifyContent: "center",
         alignItems: "center",
     },
-    notice: {
-        marginBottom: 16,
-    },
+    /* Nothing to show: a centred card with the picture in a soft blue circle. */
     empty: {
-        textAlign: "center",
+        alignItems: "center",
+        gap: 14,
         paddingVertical: 40,
+    },
+    emptyArt: {
+        width: 72,
+        height: 72,
+        borderRadius: 36,
+        justifyContent: "center",
+        alignItems: "center",
     },
 });

@@ -167,7 +167,7 @@ const styles = StyleSheet.create({
     },
     activeCard: {
         borderWidth: 1.5,
-        borderColor: "#2563EB22",
+        borderColor: "#236CD922",
     },
     header: {
         flexDirection: "row",

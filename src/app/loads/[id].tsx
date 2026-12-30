@@ -3,8 +3,18 @@ import AppText from "@/components/AppText";
 import NavHeader from "@/components/NavHeader";
 import SectionHeader from "@/components/SectionHeader";
 import RetryNotice from "@/components/loads/RetryNotice";
-import { appointmentLine } from "@/components/loads/ShipmentCard";
+import {
+    StatusChip,
+    appointmentLine,
+    statusTone,
+} from "@/components/loads/ShipmentCard";
 import StopEventsCard from "@/components/loads/StopEventsCard";
+import Card from "@/components/ui/Card";
+import IconBadge from "@/components/ui/IconBadge";
+import RouteStops, { type RoutePoint } from "@/components/ui/RouteStops";
+import StickyFooter from "@/components/ui/StickyFooter";
+import { Fonts } from "@/constants/fonts";
+import { Radius } from "@/constants/theme";
 import { useAppTheme } from "@/hooks/useAppTheme";
 import { useRefreshOnFocusAndForeground } from "@/hooks/useRefreshOnFocusAndForeground";
 import { useShipments } from "@/hooks/useShipments";
@@ -18,7 +28,6 @@ import {
     destinationStop,
     orderedStops,
     originStop,
-    stopSubtitle,
     stopTitle,
 } from "@/utils/stops";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
@@ -32,46 +41,73 @@ import {
     StyleSheet,
     View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
+type Glyph = keyof typeof MaterialCommunityIcons.glyphMap;
 
-function getStatusColor(status: string, primary: string, err: string): string {
-    switch (status) {
-        case "Active":
-            return primary;
-        case "Upcoming":
-            return primary;
-        case "Past":
-            return err;
-        default:
-            return primary;
-    }
+/*
+| One detail of the load: its icon in a small blue square, a grey label and
+| the value under it. A hairline, starting after the icon, sits above every
+| row but a card's first.
+*/
+function InfoLine({
+    icon,
+    label,
+    value,
+    first = false,
+}: {
+    icon: Glyph;
+    label: string;
+    value: string | null | undefined;
+    first?: boolean;
+}) {
+    const theme = useAppTheme();
+    return (
+        <View>
+            {!first ? (
+                <View style={[styles.infoDivider, { backgroundColor: theme.border }]} />
+            ) : null}
+            <View style={styles.infoLine}>
+                <IconBadge icon={icon} size="sm" />
+                <View style={styles.infoText}>
+                    <AppText variant="tiny" style={{ color: theme.secondaryText }}>
+                        {label}
+                    </AppText>
+                    <AppText variant="label" style={{ color: theme.text }}>
+                        {value || "—"}
+                    </AppText>
+                </View>
+            </View>
+        </View>
+    );
 }
 
-function InfoTile({
+/* A figure in a soft grey panel inside the summary card: distance, stops. */
+function StatTile({
+    icon,
     label,
     value,
     caption,
 }: {
+    icon: Glyph;
     label: string;
-    value: string | null | undefined;
+    value: string;
     caption?: string;
 }) {
     const theme = useAppTheme();
     return (
-        <View style={[styles.infoTile, { backgroundColor: theme.cardSecondary }]}>
-            <AppText
-                variant="tiny"
-                style={[styles.infoTileLabel, { color: theme.secondaryText }]}>
-                {label}
-            </AppText>
-            <AppText variant="label1" style={{ color: theme.text, marginTop: 4 }}>
-                {value || "—"}
+        <View style={[styles.statTile, { backgroundColor: theme.cardSecondary }]}>
+            <View style={styles.statLabel}>
+                <MaterialCommunityIcons name={icon} size={14} color={theme.secondaryText} />
+                <AppText variant="tiny" style={{ color: theme.secondaryText }}>
+                    {label}
+                </AppText>
+            </View>
+            <AppText variant="title" style={{ color: theme.text, fontFamily: Fonts.bold }}>
+                {value}
             </AppText>
             {caption ? (
-                <AppText
-                    variant="tiny"
-                    style={{ color: theme.secondaryText, marginTop: 2 }}>
+                <AppText variant="tiny" style={{ color: theme.secondaryText }}>
                     {caption}
                 </AppText>
             ) : null}
@@ -105,214 +141,40 @@ function distanceTile(stops: ShipmentStop[]): { value: string; caption?: string 
         : { value: `≈ ${formatMiles(miles)}`, caption: "Estimated road distance" };
 }
 
-function RouteTimeline({
-    pickup,
-    delivery,
-    statusColor,
-}: {
-    pickup?: ShipmentStop;
-    delivery?: ShipmentStop;
-    statusColor: string;
-}) {
-    const theme = useAppTheme();
-    return (
-        <View style={[styles.section, { backgroundColor: theme.card }]}>
-            <View style={styles.routeRow}>
-                <View style={styles.timelineCol}>
-                    <View
-                        style={[styles.dotEmpty, { borderColor: theme.secondaryText }]}
-                    />
-                    <View style={[styles.line, { backgroundColor: statusColor }]} />
-                    <View style={[styles.dotFilled, { backgroundColor: statusColor }]} />
-                </View>
-
-                <View style={styles.routeTextCol}>
-                    {/* Pickup */}
-                    <View style={styles.routeStop}>
-                        <RouteStopText stop={pickup} />
-                        {pickup && (
-                            <View style={styles.readyBadge}>
-                                <View
-                                    style={[styles.readyDot, { backgroundColor: statusColor }]}
-                                />
-                                <AppText
-                                    variant="tiny"
-                                    style={{ color: statusColor, fontWeight: "600" }}>
-                                    Pickup Ready
-                                </AppText>
-                            </View>
-                        )}
-                    </View>
-
-                    <View style={styles.routeStop}>
-                        <RouteStopText stop={delivery} />
-                    </View>
-                </View>
-            </View>
-        </View>
-    );
-}
-
-/* Name, the place it is in when the name does not say, and the appointment. */
-function RouteStopText({ stop }: { stop?: ShipmentStop }) {
-    const theme = useAppTheme();
-    const subtitle = stopSubtitle(stop);
-    const when = stop ? appointmentLine(stop) : "";
-
-    return (
-        <>
-            <AppText
-                variant="label"
-                style={{ color: theme.text, fontWeight: "600" }}>
-                {stopTitle(stop)}
-            </AppText>
-            {subtitle ? (
-                <AppText
-                    variant="caption"
-                    style={{ color: theme.secondaryText }}
-                    numberOfLines={2}>
-                    {subtitle}
-                </AppText>
-            ) : null}
-            {when ? (
-                <AppText variant="caption" style={{ color: theme.secondaryText }}>
-                    {when}
-                </AppText>
-            ) : null}
-        </>
-    );
-}
-
 function CarrierDetails({ shipment }: { shipment: Shipment }) {
-    const theme = useAppTheme();
     return (
-        <View style={[styles.section, { backgroundColor: theme.card }]}>
-            <AppText
-                variant="label"
-                style={{ color: theme.text, fontWeight: "700", marginBottom: 14 }}>
-                Carrier Details
-            </AppText>
-            <View style={styles.infoGrid}>
-                <InfoTile label="Carrier Name" value={shipment.carrier_name} />
-                <InfoTile label="Carrier MC" value={shipment.carrier_mc} />
-            </View>
-            <View style={[styles.infoGrid, { marginTop: 10 }]}>
-                <InfoTile label="Carrier DOT" value={shipment.carrier_dot} />
-                <InfoTile label="Carrier Phone" value={shipment.carrier_phone} />
-            </View>
-        </View>
+        <Card padding={0}>
+            <InfoLine first icon="domain" label="Carrier name" value={shipment.carrier_name} />
+            <InfoLine
+                icon="card-account-details-outline"
+                label="Carrier MC"
+                value={shipment.carrier_mc}
+            />
+            <InfoLine icon="certificate-outline" label="Carrier DOT" value={shipment.carrier_dot} />
+            <InfoLine icon="phone-outline" label="Carrier phone" value={shipment.carrier_phone} />
+        </Card>
     );
 }
 
 function TruckDetails({ shipment }: { shipment: Shipment }) {
-    const theme = useAppTheme();
     return (
-        <View style={[styles.section, { backgroundColor: theme.card }]}>
-            <AppText
-                variant="label"
-                style={{ color: theme.text, fontWeight: "700", marginBottom: 14 }}>
-                Truck & Driver
-            </AppText>
-            <View style={styles.infoGrid}>
-                <InfoTile label="Truck #" value={shipment.truck_number} />
-                <InfoTile label="Trailer #" value={shipment.trailer_number} />
-            </View>
+        <Card padding={0}>
+            <InfoLine first icon="truck-outline" label="Truck #" value={shipment.truck_number} />
+            <InfoLine icon="truck-trailer" label="Trailer #" value={shipment.trailer_number} />
             {(shipment.driver_phone_1 || shipment.driver_type) && (
-                <View style={[styles.infoGrid, { marginTop: 10 }]}>
-                    <InfoTile label="Driver Phone" value={shipment.driver_phone_1} />
-                    <InfoTile label="Driver Type" value={shipment.driver_type} />
-                </View>
+                <>
+                    <InfoLine icon="cellphone" label="Driver phone" value={shipment.driver_phone_1} />
+                    <InfoLine icon="account-outline" label="Driver type" value={shipment.driver_type} />
+                </>
             )}
-        </View>
-    );
-}
-
-function StopsList({ stops }: { stops: ShipmentStop[] }) {
-    const theme = useAppTheme();
-    return (
-        <View style={[styles.section, { backgroundColor: theme.card }]}>
-            <AppText
-                variant="label"
-                style={{ color: theme.text, fontWeight: "700", marginBottom: 14 }}>
-                Stops ({stops.length})
-            </AppText>
-            {stops.map((stop, idx) => {
-                const kind = stopKind(stop);
-                const dotColor =
-                    kind === "pickup"
-                        ? theme.primaryButton
-                        : kind === "delivery"
-                          ? "#EF4444"
-                          : theme.secondaryText;
-                const isLast = idx === stops.length - 1;
-                const when = appointmentLine(stop);
-                return (
-                    <View key={stop.id} style={styles.stopRow}>
-                        <View style={styles.stopTimeline}>
-                            <View style={[styles.stopDot, { backgroundColor: dotColor }]}>
-                                <MaterialCommunityIcons
-                                    name={
-                                        kind === "pickup"
-                                            ? "package-up"
-                                            : kind === "delivery"
-                                              ? "package-down"
-                                              : "map-marker"
-                                    }
-                                    size={10}
-                                    color="#fff"
-                                />
-                            </View>
-                            {!isLast && (
-                                <View
-                                    style={[styles.stopLine, { backgroundColor: theme.cardSecondary }]}
-                                />
-                            )}
-                        </View>
-
-                        <View style={[styles.stopInfo, !isLast && { paddingBottom: 20 }]}>
-                            <View style={styles.stopHeader}>
-                                <AppText
-                                    variant="label1"
-                                    style={{ color: theme.text, fontWeight: "600", flex: 1 }}>
-                                    {stopTitle(stop)}
-                                </AppText>
-                                <View
-                                    style={[
-                                        styles.stopTypeBadge,
-                                        { backgroundColor: dotColor + "18" },
-                                    ]}>
-                                    <AppText
-                                        variant="tiny"
-                                        style={{ color: dotColor, fontWeight: "700" }}>
-                                        {(stop.stop_type || "Stop").toUpperCase()}
-                                    </AppText>
-                                </View>
-                            </View>
-                            <AppText
-                                variant="caption"
-                                style={{ color: theme.secondaryText, marginTop: 2 }}>
-                                {[stop.address, stop.city, stop.state, stop.zipcode]
-                                    .filter(Boolean)
-                                    .join(", ")}
-                            </AppText>
-                            {when ? (
-                                <AppText
-                                    variant="tiny"
-                                    style={{ color: theme.secondaryText, marginTop: 3 }}>
-                                    {when}
-                                </AppText>
-                            ) : null}
-                        </View>
-                    </View>
-                );
-            })}
-        </View>
+        </Card>
     );
 }
 
 
 export default function LoadDetailScreen() {
     const theme = useAppTheme();
+    const insets = useSafeAreaInsets();
     const { id } = useLocalSearchParams<{ id: string }>();
     const { active, upcoming, past, loading, error, refresh } = useShipments();
     const [activating, setActivating] = useState(false);
@@ -376,15 +238,14 @@ export default function LoadDetailScreen() {
         };
     }, [shipment, lookedUp, refresh]);
 
-    const statusColor = shipment
-        ? getStatusColor(shipment.status, theme.primaryButton, theme.err)
-        : theme.primaryButton;
+    const tone = statusTone(shipment?.status ?? "", theme);
 
     if (!shipment && (loading || !lookedUp)) {
         return (
             <SafeAreaView
+                edges={["top"]}
                 style={[styles.screen, { backgroundColor: theme.background }]}>
-                <NavHeader title="Load Detail" />
+                <NavHeader title="Load details" />
                 <View style={styles.center}>
                     <ActivityIndicator color={theme.primaryButton} size="large" />
                 </View>
@@ -395,10 +256,14 @@ export default function LoadDetailScreen() {
     if (!shipment) {
         return (
             <SafeAreaView
+                edges={["top"]}
                 style={[styles.screen, { backgroundColor: theme.background }]}>
-                <NavHeader title="Load Detail" />
+                <NavHeader title="Load details" />
                 <ScrollView
-                    contentContainerStyle={styles.centerScroll}
+                    contentContainerStyle={[
+                        styles.centerScroll,
+                        { paddingBottom: insets.bottom + 32 },
+                    ]}
                     refreshControl={
                         <RefreshControl
                             refreshing={pulling}
@@ -406,28 +271,35 @@ export default function LoadDetailScreen() {
                             tintColor={theme.primaryButton}
                         />
                     }>
-                    <MaterialCommunityIcons
-                        name="truck-alert-outline"
-                        size={48}
-                        color={theme.secondaryText}
-                    />
-                    <AppText
-                        variant="label"
-                        style={{ color: theme.text, marginTop: 12, textAlign: "center" }}>
-                        {error ? "Couldn't open this load" : "Load not found"}
-                    </AppText>
-                    <AppText
-                        variant="caption"
-                        style={{ color: theme.secondaryText, textAlign: "center" }}>
-                        {error ?? "It may have been removed or given to another driver."}
-                    </AppText>
-                    <AppButton
-                        title="Try again"
-                        variant="secondary"
-                        onPress={onPull}
-                        loading={pulling}
-                        style={styles.retryButton}
-                    />
+                    <Card style={styles.emptyCard}>
+                        <View
+                            style={[
+                                styles.emptyArt,
+                                { backgroundColor: error ? theme.dangerTint : theme.accentTint },
+                            ]}>
+                            <MaterialCommunityIcons
+                                name="truck-alert-outline"
+                                size={32}
+                                color={error ? theme.dangerText : theme.accentText}
+                            />
+                        </View>
+                        <AppText
+                            variant="h3"
+                            style={{ color: theme.text, textAlign: "center" }}>
+                            {error ? "Couldn't open this load" : "Load not found"}
+                        </AppText>
+                        <AppText
+                            variant="caption"
+                            style={{ color: theme.secondaryText, textAlign: "center" }}>
+                            {error ?? "It may have been removed or given to another driver."}
+                        </AppText>
+                        <AppButton
+                            title="Try again"
+                            onPress={onPull}
+                            loading={pulling}
+                            style={styles.retryButton}
+                        />
+                    </Card>
                 </ScrollView>
             </SafeAreaView>
         );
@@ -441,6 +313,42 @@ export default function LoadDetailScreen() {
 
     const hasEvents = (stop?: ShipmentStop): stop is ShipmentStop =>
         (stop?.events?.length ?? 0) > 0;
+
+    /*
+    | Every stop in order on one route: a green dot for a pickup, a red pin
+    | for a delivery, a ring for anything else. The stop's type sits above its
+    | name and the full street address under it.
+    */
+    const routePoints = stops.map((stop): RoutePoint => {
+        const kind = stopKind(stop);
+        return {
+            key: String(stop.id),
+            kind: kind === "pickup" ? "pickup" : kind === "delivery" ? "drop" : "stop",
+            label: stop.stop_type || "Stop",
+            title: stopTitle(stop),
+            subtitle: [stop.address, stop.city, stop.state, stop.zipcode]
+                .filter(Boolean)
+                .join(", "),
+            meta: appointmentLine(stop),
+            right:
+                pickup && stop.id === pickup.id ? (
+                    <View style={[styles.readyChip, { backgroundColor: tone.bg }]}>
+                        <AppText
+                            variant="tiny"
+                            style={{ color: tone.color, fontFamily: Fonts.semiBold }}>
+                            Pickup ready
+                        </AppText>
+                    </View>
+                ) : undefined,
+        };
+    });
+
+    /* The screen's one main action, kept in the bar at the bottom. */
+    const showActivate = !!shipment.can_activate;
+    const showBlocked =
+        !shipment.can_activate && !shipment.is_activated && !!shipment.activation_blocked_by;
+    const showOpenTrip = !!shipment.is_activated && shipment.status !== "Past";
+    const hasFooter = showActivate || showBlocked || showOpenTrip;
 
     /**
      * Start the load. The API refuses a second activation, so a driver who
@@ -479,11 +387,15 @@ export default function LoadDetailScreen() {
 
     return (
         <SafeAreaView
+            edges={["top"]}
             style={[styles.screen, { backgroundColor: theme.background }]}>
-            <NavHeader title={loadName} />
+            <NavHeader title="Load details" />
 
             <ScrollView
-                contentContainerStyle={styles.content}
+                contentContainerStyle={[
+                    styles.content,
+                    { paddingBottom: hasFooter ? 24 : insets.bottom + 32 },
+                ]}
                 showsVerticalScrollIndicator={false}
                 refreshControl={
                     <RefreshControl
@@ -493,121 +405,116 @@ export default function LoadDetailScreen() {
                     />
                 }>
 
-                <View style={styles.heroRow}>
-                    <AppText variant="h2" style={{ color: theme.text, fontWeight: "700" }}>
-                        {loadName}
-                    </AppText>
-                    <View
-                        style={[styles.statusBadge, { borderColor: statusColor + "55" }]}>
-                        <View style={[styles.statusDot, { backgroundColor: statusColor }]} />
-                        <AppText variant="tiny" style={{ color: statusColor, fontWeight: "700" }}>
-                            {shipment.status.toUpperCase()}
-                        </AppText>
-                    </View>
-                </View>
-
                 {error ? (
                     <RetryNotice
                         title="Couldn't update this load"
                         message={error}
                         onRetry={onPull}
                         busy={pulling}
-                        style={styles.notice}
                     />
                 ) : null}
 
-                {/* Nothing else on this load can happen until it is started,
-                    so the button sits above the detail rather than below it. */}
-                {shipment.can_activate && (
-                    <View style={[styles.activateCard, { backgroundColor: theme.card }]}>
+                {/* The load at a glance: its name and status, the whole route,
+                    and how far and how many stops. */}
+                <Card>
+                    <View style={styles.summaryTop}>
+                        <IconBadge icon="truck-outline" tone="brand" size="lg" />
                         <AppText
-                            variant="label"
-                            style={{ color: theme.text, fontWeight: "700" }}>
-                            Ready to start?
+                            variant="h2"
+                            numberOfLines={2}
+                            style={[styles.summaryName, { color: theme.text }]}>
+                            {loadName}
                         </AppText>
-                        <AppText
-                            variant="caption"
-                            style={{ color: theme.secondaryText, marginTop: 4, marginBottom: 14 }}>
-                            Activating this load unlocks equipment verification and the trip steps.
-                        </AppText>
-                        <AppButton
-                            title={activating ? "Activating..." : "Activate Load"}
-                            onPress={activate}
-                            loading={activating}
+                        <StatusChip status={shipment.status} />
+                    </View>
+
+                    {routePoints.length > 0 ? (
+                        <>
+                            <View style={[styles.divider, { backgroundColor: theme.border }]} />
+                            <RouteStops points={routePoints} titleLines={2} subtitleLines={2} />
+                        </>
+                    ) : null}
+
+                    <View style={styles.stats}>
+                        <StatTile
+                            icon="map-marker-distance"
+                            label="Distance"
+                            value={distance.value}
+                            caption={distance.caption}
+                        />
+                        <StatTile
+                            icon="map-marker-multiple-outline"
+                            label="Stops"
+                            value={String(stops.length)}
                         />
                     </View>
+                </Card>
+
+                {/* Nothing else on this load can happen until it is started,
+                    so its button waits in the bar at the bottom. */}
+                {shipment.can_activate && (
+                    <Card style={styles.statusCard}>
+                        <IconBadge icon="play-circle-outline" tone="brand" />
+                        <View style={styles.statusText}>
+                            <AppText variant="h3" style={{ color: theme.text }}>
+                                Ready to start?
+                            </AppText>
+                            <AppText variant="caption" style={{ color: theme.secondaryText }}>
+                                Activating this load unlocks equipment verification and the trip steps.
+                            </AppText>
+                        </View>
+                    </Card>
                 )}
 
                 {/* One load at a time: instead of an Activate button that would be refused, name the load in the way. */}
                 {!shipment.can_activate && !shipment.is_activated && shipment.activation_blocked_by && (
-                    <View style={[styles.activateCard, { backgroundColor: theme.card }]}>
-                        <AppText
-                            variant="label"
-                            style={{ color: theme.text, fontWeight: "700" }}>
-                            Finish your active load first
-                        </AppText>
-                        <AppText
-                            variant="caption"
-                            style={{ color: theme.secondaryText, marginTop: 4, marginBottom: 14 }}>
-                            You are on {shipment.activation_blocked_by.shipment_no}. Complete it before
-                            starting this load.
-                        </AppText>
-                        <AppButton
-                            title="Go to My Trip"
-                            onPress={() => router.dismissTo("/(tabs)/trip")}
+                    <Card
+                        style={[
+                            styles.statusCard,
+                            { backgroundColor: theme.warningTint, borderColor: theme.warningTint },
+                        ]}>
+                        <IconBadge
+                            icon="alert-outline"
+                            tone="amber"
+                            style={{ backgroundColor: theme.card }}
                         />
-                    </View>
+                        <View style={styles.statusText}>
+                            <AppText variant="h3" style={{ color: theme.text }}>
+                                Finish your active load first
+                            </AppText>
+                            <AppText variant="caption" style={{ color: theme.secondaryText }}>
+                                You are on {shipment.activation_blocked_by.shipment_no}. Complete it before
+                                starting this load.
+                            </AppText>
+                        </View>
+                    </Card>
                 )}
 
                 {/* A delivered load is still "activated" (it has a journey), but it is Past. */}
                 {shipment.is_activated && shipment.status === "Past" && (
-                    <View style={[styles.activateCard, { backgroundColor: theme.card }]}>
-                        <View style={styles.activeRow}>
-                            <MaterialCommunityIcons name="truck-check" size={18} color="#16A34A" />
-                            <AppText
-                                variant="label1"
-                                style={{ color: theme.text, flex: 1 }}>
-                                This load is delivered
-                            </AppText>
-                        </View>
-                    </View>
+                    <Card style={styles.statusRow}>
+                        <IconBadge icon="truck-check" tone="green" />
+                        <AppText variant="label" style={{ color: theme.text, flex: 1 }}>
+                            This load is delivered
+                        </AppText>
+                    </Card>
                 )}
 
                 {shipment.is_activated && shipment.status !== "Past" && (
-                    <View style={[styles.activateCard, { backgroundColor: theme.card }]}>
-                        <View style={styles.activeRow}>
-                            <MaterialCommunityIcons
-                                name="check-decagram"
-                                size={18}
-                                color={theme.secondaryButton}
-                            />
-                            <AppText
-                                variant="label1"
-                                style={{ color: theme.text, flex: 1 }}>
-                                This load is active
-                            </AppText>
-                        </View>
-                        {/* dismissTo, not push: pushing the tabs from here stacks a
-                            second copy of them over the first. */}
-                        <AppButton
-                            title="Open trip"
-                            variant="secondary"
-                            onPress={() => router.dismissTo("/(tabs)/trip")}
-                            style={{ marginTop: 12 }}
-                        />
-                    </View>
+                    <Card style={styles.statusRow}>
+                        <IconBadge icon="check-decagram" tone="green" />
+                        <AppText variant="label" style={{ color: theme.text, flex: 1 }}>
+                            This load is active
+                        </AppText>
+                    </Card>
                 )}
 
                 {/* Talking to dispatch about this load. The badge is the count
                     of broker messages the driver has not opened. */}
-                <View style={[styles.activateCard, { backgroundColor: theme.card }]}>
-                    <View style={styles.activeRow}>
-                        <MaterialCommunityIcons
-                            name="message-text-outline"
-                            size={18}
-                            color={theme.primaryButton}
-                        />
-                        <AppText variant="label1" style={{ color: theme.text, flex: 1 }}>
+                <Card>
+                    <View style={styles.statusRow}>
+                        <IconBadge icon="message-text-outline" tone="brand" />
+                        <AppText variant="label" style={{ color: theme.text, flex: 1 }}>
                             Message dispatch
                         </AppText>
                         {shipment.unread_messages > 0 && (
@@ -616,7 +523,9 @@ export default function LoadDetailScreen() {
                                     styles.badge,
                                     { backgroundColor: theme.err },
                                 ]}>
-                                <AppText variant="tiny" style={{ color: "#FFFFFF" }}>
+                                <AppText
+                                    variant="tiny"
+                                    style={{ color: theme.textCommon, fontFamily: Fonts.bold }}>
                                     {shipment.unread_messages}
                                 </AppText>
                             </View>
@@ -645,99 +554,104 @@ export default function LoadDetailScreen() {
                                 },
                             })
                         }
-                        style={{ marginTop: 12 }}
+                        style={{ marginTop: 14 }}
                     />
-                </View>
+                </Card>
 
-                <SectionHeader label="Route" />
-                <RouteTimeline
-                    pickup={pickup}
-                    delivery={delivery}
-                    statusColor={statusColor}
-                />
-
-                <SectionHeader label="Shipment Details" />
-                <View style={[styles.section, { backgroundColor: theme.card }]}>
-                    <View style={styles.infoGrid}>
-                        <InfoTile
-                            label="Distance"
-                            value={distance.value}
-                            caption={distance.caption}
+                <View style={styles.section}>
+                    <SectionHeader label="Shipment details" />
+                    <Card padding={0}>
+                        <InfoLine
+                            first
+                            icon="file-document-outline"
+                            label="Shipment no"
+                            value={shipment.shipment_no}
                         />
-                        <InfoTile label="Stops" value={String(stops.length)} />
-                    </View>
-                    <View style={[styles.infoGrid, { marginTop: 10 }]}>
-                        <InfoTile label="Shipment No" value={shipment.shipment_no} />
-                        <InfoTile label="PRO Number" value={shipment.pro_number} />
-                    </View>
-                    {shipment.trailer_number ? (
-                        <View style={[styles.infoGrid, { marginTop: 10 }]}>
-                            <InfoTile label="Trailer #" value={shipment.trailer_number} />
-                            <InfoTile label="Tracking" value={shipment.tracking_number} />
-                        </View>
-                    ) : null}
+                        <InfoLine icon="barcode" label="PRO number" value={shipment.pro_number} />
+                        {shipment.trailer_number ? (
+                            <>
+                                <InfoLine
+                                    icon="truck-trailer"
+                                    label="Trailer #"
+                                    value={shipment.trailer_number}
+                                />
+                                <InfoLine
+                                    icon="crosshairs-gps"
+                                    label="Tracking"
+                                    value={shipment.tracking_number}
+                                />
+                            </>
+                        ) : null}
+                    </Card>
                 </View>
 
-                <SectionHeader label="Carrier" />
-                <CarrierDetails shipment={shipment} />
+                <View style={styles.section}>
+                    <SectionHeader label="Carrier" />
+                    <CarrierDetails shipment={shipment} />
+                </View>
 
                 {(shipment.truck_number || shipment.driver_phone_1) && (
-                    <>
+                    <View style={styles.section}>
                         <SectionHeader label="Equipment" />
                         <TruckDetails shipment={shipment} />
-                    </>
-                )}
-
-                {stops.length > 0 && (
-                    <>
-                        <SectionHeader label="Stops" />
-                        <StopsList stops={stops} />
-                    </>
+                    </View>
                 )}
 
                 {/* The broker's questions. Only worth showing once the load is
                     running — before that there is nothing to answer them about,
                     and the API will not accept them anyway. */}
                 {shipment.is_activated && hasEvents(pickup) && (
-                    <>
-                        <SectionHeader label="Pickup Questions" />
+                    <View style={styles.section}>
+                        <SectionHeader label="Pickup questions" />
                         <StopEventsCard
+                            card
                             shipmentUuid={shipment.uuid}
                             stopId={pickup.id}
-                            title={`Pickup · ${stopTitle(pickup)}`}
+                            title={stopTitle(pickup)}
                         />
-                    </>
+                    </View>
                 )}
 
                 {/* A one-stop load has the same stop at both ends: ask once. */}
                 {shipment.is_activated && hasEvents(delivery) && delivery.id !== pickup?.id && (
-                    <>
-                        <SectionHeader label="Delivery Questions" />
+                    <View style={styles.section}>
+                        <SectionHeader label="Delivery questions" />
                         <StopEventsCard
+                            card
                             shipmentUuid={shipment.uuid}
                             stopId={delivery.id}
-                            title={`Delivery · ${stopTitle(delivery)}`}
+                            title={stopTitle(delivery)}
                         />
-                    </>
+                    </View>
                 )}
 
-                <View
-                    style={[
-                        styles.statusFooter,
-                        { backgroundColor: theme.card },
-                    ]}>
-                    <AppText variant="caption" style={{ color: theme.secondaryText }}>
-                        STATUS:{" "}
-                        <AppText variant="caption" style={{ color: statusColor, fontWeight: "700" }}>
-                            {shipment.status.toUpperCase()}
-                        </AppText>
-                    </AppText>
-                    <AppText variant="caption" style={{ color: theme.secondaryText }}>
-                        {stops.length} {stops.length === 1 ? "STOP" : "STOPS"}
-                    </AppText>
-                </View>
-
             </ScrollView>
+
+            {/* dismissTo, not push: pushing the tabs from here stacks a
+                second copy of them over the first. */}
+            {hasFooter ? (
+                <StickyFooter>
+                    {showActivate ? (
+                        <AppButton
+                            title={activating ? "Activating..." : "Activate load"}
+                            onPress={activate}
+                            loading={activating}
+                        />
+                    ) : null}
+                    {showBlocked ? (
+                        <AppButton
+                            title="Go to My Trip"
+                            onPress={() => router.dismissTo("/(tabs)/trip")}
+                        />
+                    ) : null}
+                    {showOpenTrip ? (
+                        <AppButton
+                            title="Open trip"
+                            onPress={() => router.dismissTo("/(tabs)/trip")}
+                        />
+                    ) : null}
+                </StickyFooter>
+            ) : null}
         </SafeAreaView>
     );
 }
@@ -750,15 +664,29 @@ const styles = StyleSheet.create({
         flex: 1,
         justifyContent: "center",
         alignItems: "center",
-        gap: 8,
     },
 
     centerScroll: {
         flexGrow: 1,
         justifyContent: "center",
+        paddingHorizontal: 16,
+    },
+
+    /* Not found / could not open: a centred card with a big tinted circle. */
+    emptyCard: {
         alignItems: "center",
-        gap: 8,
-        padding: 24,
+        gap: 10,
+        paddingVertical: 32,
+        paddingHorizontal: 24,
+    },
+
+    emptyArt: {
+        width: 72,
+        height: 72,
+        borderRadius: 36,
+        justifyContent: "center",
+        alignItems: "center",
+        marginBottom: 6,
     },
 
     retryButton: {
@@ -766,191 +694,106 @@ const styles = StyleSheet.create({
         alignSelf: "stretch",
     },
 
-    notice: {
-        marginBottom: 20,
-    },
-
     content: {
-        paddingHorizontal: 20,
-        paddingVertical:20,
-        paddingBottom: 48,
-        gap: 0,
-    },
-
-    heroRow: {
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "space-between",
-        marginBottom: 20,
-        marginTop: 4,
-    },
-
-    statusBadge: {
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 6,
-        borderWidth: 1,
-        borderRadius: 20,
-        paddingHorizontal: 10,
-        paddingVertical: 5,
-    },
-
-    statusDot: {
-        width: 6,
-        height: 6,
-        borderRadius: 3,
-    },
-
-    scheduledBadge: {
-        paddingHorizontal: 10,
-        paddingVertical: 5,
-        borderRadius: 12,
-    },
-
-    section: {
-        borderRadius: 16,
-        padding: 16,
-        marginBottom: 20,
-    },
-
-    activateCard: {
-        borderRadius: 16,
-        padding: 16,
-        marginBottom: 20,
-    },
-
-    activeRow: {
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 8,
-    },
-
-    badge: {
-        minWidth: 20,
-        height: 20,
-        borderRadius: 10,
-        paddingHorizontal: 6,
-        alignItems: "center",
-        justifyContent: "center",
-    },
-
-    infoGrid: {
-        flexDirection: "row",
-        gap: 10,
-    },
-
-    infoTile: {
-        flex: 1,
-        borderRadius: 10,
-        padding: 10,
-    },
-
-    infoTileLabel: {
-        textTransform: "uppercase",
-        letterSpacing: 0.7,
-    },
-
-    routeRow: {
-        flexDirection: "row",
-        gap: 14,
-    },
-
-    timelineCol: {
-        alignItems: "center",
+        paddingHorizontal: 16,
         paddingTop: 4,
-        width: 14,
-    },
-
-    dotEmpty: {
-        width: 12,
-        height: 12,
-        borderRadius: 6,
-        borderWidth: 2,
-    },
-
-    line: {
-        width: 2,
-        flex: 1,
-        marginVertical: 4,
-        minHeight: 40,
-    },
-
-    dotFilled: {
-        width: 12,
-        height: 12,
-        borderRadius: 6,
-    },
-
-    routeTextCol: {
-        flex: 1,
-        gap: 24,
-    },
-
-    routeStop: {
-        gap: 3,
-    },
-
-    readyBadge: {
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 4,
-        marginTop: 4,
-    },
-
-    readyDot: {
-        width: 5,
-        height: 5,
-        borderRadius: 3,
-    },
-
-    stopRow: {
-        flexDirection: "row",
         gap: 12,
     },
 
-    stopTimeline: {
-        alignItems: "center",
-        width: 22,
+    /* A titled group: the title and its card, a little apart from the rest. */
+    section: {
+        marginTop: 8,
     },
 
-    stopDot: {
-        width: 22,
-        height: 22,
-        borderRadius: 11,
-        justifyContent: "center",
-        alignItems: "center",
-    },
-
-    stopLine: {
-        width: 2,
-        flex: 1,
-        minHeight: 16,
-        marginVertical: 3,
-    },
-
-    stopInfo: {
-        flex: 1,
-        paddingBottom: 4,
-    },
-
-    stopHeader: {
+    summaryTop: {
         flexDirection: "row",
         alignItems: "center",
-        gap: 8,
+        gap: 12,
     },
 
-    stopTypeBadge: {
-        paddingHorizontal: 8,
+    summaryName: {
+        flex: 1,
+        minWidth: 0,
+    },
+
+    divider: {
+        height: StyleSheet.hairlineWidth,
+        marginVertical: 16,
+    },
+
+    stats: {
+        flexDirection: "row",
+        gap: 10,
+        marginTop: 16,
+    },
+
+    statTile: {
+        flex: 1,
+        borderRadius: Radius.sm,
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+        gap: 2,
+    },
+
+    statLabel: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 4,
+    },
+
+    readyChip: {
+        flexShrink: 0,
+        borderRadius: Radius.pill,
+        paddingHorizontal: 10,
         paddingVertical: 3,
-        borderRadius: 6,
     },
 
-    statusFooter: {
-        borderRadius: 14,
-        padding: 14,
+    /* A status with a line or two of explanation beside its badge. */
+    statusCard: {
         flexDirection: "row",
-        justifyContent: "space-between",
+        alignItems: "flex-start",
+        gap: 12,
+    },
+
+    statusText: {
+        flex: 1,
+        minWidth: 0,
+        gap: 4,
+    },
+
+    /* A one-line status, or the head of a card: badge, label, extra. */
+    statusRow: {
+        flexDirection: "row",
         alignItems: "center",
-        marginTop: 4,
+        gap: 12,
+    },
+
+    badge: {
+        minWidth: 24,
+        height: 24,
+        borderRadius: Radius.pill,
+        paddingHorizontal: 7,
+        alignItems: "center",
+        justifyContent: "center",
+    },
+
+    infoLine: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 12,
+        paddingHorizontal: 16,
+        paddingVertical: 12,
+    },
+
+    infoText: {
+        flex: 1,
+        minWidth: 0,
+        gap: 1,
+    },
+
+    /* Starts after the icon: the card's 16, the 32 badge and the 12 gap. */
+    infoDivider: {
+        height: StyleSheet.hairlineWidth,
+        marginLeft: 16 + 32 + 12,
     },
 });

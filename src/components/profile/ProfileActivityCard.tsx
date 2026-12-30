@@ -1,4 +1,8 @@
 import AppText from "@/components/AppText";
+import Card from "@/components/ui/Card";
+import IconBadge from "@/components/ui/IconBadge";
+import RouteStops from "@/components/ui/RouteStops";
+import { type AppTheme } from "@/constants/theme";
 import { useAppTheme } from "@/hooks/useAppTheme";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Pressable, StyleSheet, View } from "react-native";
@@ -21,121 +25,90 @@ interface ProfileActivityCardProps {
     onViewDetails?: () => void;
 }
 
-const STATUS_CONFIG: Record<
-    TripStatus,
-    { label: string; color: string; bg: string }
-> = {
-    clean: { label: "CLEAN", color: "#22C55E", bg: "#22C55E" },
-    issue: { label: "ISSUE", color: "#FFFFFF", bg: "#EF4444" },
-    pending: { label: "PENDING", color: "#FFFFFF", bg: "#F59E0B" },
-};
+const statusConfig = (
+    theme: AppTheme,
+): Record<TripStatus, { label: string; color: string; bg: string }> => ({
+    clean: { label: "Clean", color: theme.successText, bg: theme.successTint },
+    issue: { label: "Issue", color: theme.dangerText, bg: theme.dangerTint },
+    pending: { label: "Pending", color: theme.warningText, bg: theme.warningTint },
+});
 
+/*
+| A load in a white card, drawn as a route: a green dot for the pickup, a red
+| pin for the delivery, a dotted line between them. "View details" runs
+| along the bottom of the card.
+*/
 export default function ProfileActivityCard({
     item,
     onViewDetails,
 }: ProfileActivityCardProps) {
     const theme = useAppTheme();
-    const cfg = STATUS_CONFIG[item.status];
+    const cfg = statusConfig(theme)[item.status];
 
     return (
-        <View style={[styles.card, { backgroundColor: theme.card }]}>
-          
-
-            <AppText variant="caption" style={{ color: theme.secondaryText }}>
-                ID: {item.tripId}
-            </AppText>
-
-            <View
-                style={[
-                    styles.divider,
-                    { backgroundColor: theme.cardSecondary },
-                ]}
-            />
-
-            <View style={styles.routeRow}>
-                <View style={styles.routeCol}>
+        <Card padding={0}>
+            <View style={styles.body}>
+                <View style={styles.topRow}>
+                    <IconBadge icon="truck-outline" tone="brand" size="sm" />
                     <AppText
-                        variant="caption"
-                        style={{ color: theme.text }}>
-                        {item.origin}
-                    </AppText>
-                    <AppText
-                        variant="caption"
-                        style={{ color: theme.secondaryText }}>
-                        {item.originTime}
+                        variant="label"
+                        numberOfLines={1}
+                        style={{ color: theme.text, flex: 1 }}>
+                        ID: {item.tripId}
                     </AppText>
                 </View>
 
-                <MaterialCommunityIcons
-                    name="arrow-right"
-                    size={22}
-                    color={theme.secondaryText}
+                <RouteStops
+                    points={[
+                        {
+                            kind: "pickup",
+                            title: item.origin,
+                            meta: item.originTime || null,
+                        },
+                        {
+                            kind: "drop",
+                            title: item.destination,
+                            meta: item.destinationTime || null,
+                        },
+                    ]}
                 />
-
-                <View style={[styles.routeCol, { alignItems: "flex-end" }]}>
-                    <AppText
-                        variant="caption"
-                        style={{ color: theme.text }}>
-                        {item.destination}
-                    </AppText>
-                    <AppText
-                        variant="caption"
-                        style={{ color: theme.secondaryText }}>
-                        {item.destinationTime}
-                    </AppText>
-                </View>
             </View>
 
             <Pressable
                 onPress={onViewDetails}
-                style={({ pressed }) => ({
-                    opacity: pressed ? 0.6 : 1,
-                    alignSelf: "flex-start",
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: 4,
-                })}>
-                <AppText
-                    variant="caption"
-                    style={{ color: theme.primaryButton, fontWeight: "600" }}>
-                    View Details
+                style={({ pressed }) => [
+                    styles.footer,
+                    { borderTopColor: theme.border, opacity: pressed ? 0.6 : 1 },
+                ]}>
+                <AppText variant="label" style={{ color: theme.accentText }}>
+                    View details
                 </AppText>
                 <MaterialCommunityIcons
-                    name="arrow-right"
-                    size={10}
-                    color={theme.primaryButton}
+                    name="chevron-right"
+                    size={20}
+                    color={theme.accentText}
                 />
             </Pressable>
-        </View>
+        </Card>
     );
 }
 
 const styles = StyleSheet.create({
-    card: {
-        borderRadius: 16,
+    body: {
         padding: 16,
-        gap: 10,
+        gap: 14,
     },
     topRow: {
         flexDirection: "row",
         alignItems: "center",
-        justifyContent: "space-between",
+        gap: 10,
     },
-    solidBadge: {
-        paddingHorizontal: 12,
-        paddingVertical: 5,
-        borderRadius: 20,
-    },
-    divider: {
-        height: 1,
-    },
-    routeRow: {
+    footer: {
         flexDirection: "row",
         alignItems: "center",
-        gap: 8,
-    },
-    routeCol: {
-        flex: 1,
-        gap: 2,
+        justifyContent: "space-between",
+        paddingHorizontal: 16,
+        paddingVertical: 12,
+        borderTopWidth: StyleSheet.hairlineWidth,
     },
 });

@@ -1,3 +1,5 @@
+import { Fonts } from '@/constants/fonts';
+import { FloatShadow, Palette, Radius } from '@/constants/theme';
 import { useAppTheme } from '@/hooks/useAppTheme';
 import type { ShipmentStop } from '@/types/shipment';
 import { type Coord, stopCoord, toCoord } from '@/utils/geo';
@@ -32,11 +34,15 @@ const MAP_PROVIDER = Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined;
 
 type StopRole = 'origin' | 'stop' | 'destination';
 
-const PIN_COLORS: Record<StopRole, string> = {
-  origin: '#4A90E2',
-  stop: '#F59E0B',
-  destination: '#EF4444',
-};
+/*
+| Pins drawn as small views, like the ride apps: a black ring for the first
+| stop, a black square for the last, a small grey dot for the stops between.
+| Black and white on purpose, not the app theme: the map has its own light or
+| dark look, and these read on both. Centred on the stop's spot.
+*/
+const MARKER_ANCHOR = { x: 0.5, y: 0.5 };
+/* The drop pin stands on its point. */
+const PIN_ANCHOR = { x: 0.5, y: 1 };
 
 const DEFAULT_FIT_PADDING: EdgePadding = { top: 100, right: 100, bottom: 100, left: 100 };
 
@@ -220,8 +226,10 @@ export default function TripMapView({
         {route.length > 1 && (
           <Polyline
             coordinates={route}
-            strokeColor={theme.primaryButton}
-            strokeWidth={4}
+            strokeColor={theme.accent}
+            strokeWidth={5}
+            lineCap="round"
+            lineJoin="round"
           />
         )}
 
@@ -231,17 +239,34 @@ export default function TripMapView({
             coordinate={p.coordinate}
             title={p.title}
             description={p.description}
-            pinColor={PIN_COLORS[p.role]}
-          />
+            anchor={p.role === 'destination' ? PIN_ANCHOR : MARKER_ANCHOR}
+          >
+            {p.role === 'origin' ? (
+              <View style={[styles.originMarker, { backgroundColor: theme.pickup }]}>
+                <View style={styles.originHole} />
+              </View>
+            ) : p.role === 'destination' ? (
+              <View style={styles.pin}>
+                <View style={[styles.pinHead, { backgroundColor: theme.drop }]}>
+                  <View style={styles.pinHole} />
+                </View>
+                <View style={[styles.pinStem, { backgroundColor: theme.drop }]} />
+              </View>
+            ) : (
+              <View style={[styles.stopMarker, { backgroundColor: theme.secondaryText }]} />
+            )}
+          </Marker>
         ))}
       </MapView>
 
       {notice ? (
-        <View style={[styles.notice, { backgroundColor: theme.card }]} pointerEvents="none">
-          <MaterialCommunityIcons name="map-marker-off" size={16} color="#D97706" />
-          <Text style={[styles.noticeText, { color: theme.text }]} numberOfLines={2}>
-            {notice}
-          </Text>
+        <View style={styles.noticeWrap} pointerEvents="none">
+          <View style={[styles.notice, { backgroundColor: theme.card }]}>
+            <MaterialCommunityIcons name="map-marker-off" size={18} color={theme.warningText} />
+            <Text style={[styles.noticeText, { color: theme.text }]} numberOfLines={2}>
+              {notice}
+            </Text>
+          </View>
         </View>
       ) : null}
     </View>
@@ -252,27 +277,82 @@ const styles = StyleSheet.create({
   container: {
     overflow: 'hidden',
   },
-  // A strip, not a cover: the route and the pins stay visible behind it.
-  notice: {
+  // Pickup: a green dot with a white edge, like the route in the sheet.
+  originMarker: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 3,
+    borderColor: Palette.white,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...FloatShadow,
+  },
+  originHole: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: Palette.white,
+  },
+  // Drop: a red pin standing on its point (drawn with views, no icon font).
+  pin: {
+    alignItems: 'center',
+    width: 30,
+    height: 40,
+  },
+  pinHead: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    borderWidth: 3,
+    borderColor: Palette.white,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...FloatShadow,
+  },
+  pinHole: {
+    width: 9,
+    height: 9,
+    borderRadius: 5,
+    backgroundColor: Palette.white,
+  },
+  pinStem: {
+    width: 4,
+    height: 11,
+    marginTop: -1,
+    borderBottomLeftRadius: 2,
+    borderBottomRightRadius: 2,
+  },
+  // Stops between: a small grey dot.
+  stopMarker: {
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    borderWidth: 3,
+    borderColor: Palette.white,
+  },
+  // A chip, not a cover: the route and the pins stay visible behind it.
+  noticeWrap: {
     position: 'absolute',
     left: 16,
     right: 16,
     bottom: 24,
+    alignItems: 'center',
+  },
+  notice: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    paddingHorizontal: 14,
+    maxWidth: '100%',
+    paddingHorizontal: 16,
     paddingVertical: 10,
-    borderRadius: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
-    shadowRadius: 4,
-    elevation: 3,
+    borderRadius: Radius.pill,
+    ...FloatShadow,
   },
   noticeText: {
-    flex: 1,
-    fontSize: 12,
-    fontWeight: '500',
+    flexShrink: 1,
+    fontFamily: Fonts.medium,
+    fontSize: 14,
+    lineHeight: 19,
   },
 });
